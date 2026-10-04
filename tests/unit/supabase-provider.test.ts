@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SupabaseRealtimeProvider } from '../../src/lib/sync/supabase-provider';
 import { createClient } from '../../src/lib/supabase/client';
 
@@ -17,7 +17,7 @@ describe('SupabaseRealtimeProvider', () => {
         callback('SUBSCRIBED');
       }),
       unsubscribe: vi.fn(),
-      send: vi.fn(),
+      send: vi.fn().mockResolvedValue('ok'),
     };
     mockSupabase = {
       channel: vi.fn().mockReturnValue(mockChannel),
@@ -26,11 +26,121 @@ describe('SupabaseRealtimeProvider', () => {
     vi.useFakeTimers();
   });
 
+  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+
   it('connects to supabase sync channel', async () => {
     const provider = new SupabaseRealtimeProvider();
     await provider.connect('gig-1', 'user-1', true);
     
-    expect(mockSupabase.channel).toHaveBeenCalledWith('gig-sync-gig-1');
+    expect(mockSupabase.channel).toHaveBeenCalledWith('gig-sync-gig-1', {
+      config: { private: true, broadcast: { ack: true } },
+    });
+    expect(mockSupabase.channel).toHaveBeenCalledWith('gig-control-gig-1', {
+      config: { private: true, broadcast: { ack: true } },
+    });
+  });
+
+  it('routes authority events separately from member protocol messages', async () => {
+    const makeChannel = () => ({
+      on: vi.fn().mockReturnThis(),
+      subscribe: vi.fn((callback) => callback('SUBSCRIBED')),
+      unsubscribe: vi.fn(),
+      send: vi.fn().mockResolvedValue('ok'),
+    });
+    const controlChannel = makeChannel();
+    const memberChannel = makeChannel();
+    mockSupabase.channel.mockImplementation((topic: string) =>
+      topic.includes('control') ? controlChannel : memberChannel);
+    const provider = new SupabaseRealtimeProvider();
+    await provider.connect('gig-1', 'user-1', true);
+
+    await provider.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 1 });
+    await provider.send({ type: 'GIG_STATE_REQUEST', from: 'user-1', timestamp: 2 });
+
+    expect(controlChannel.send).toHaveBeenCalledOnce();
+    expect(memberChannel.send).toHaveBeenCalledOnce();
+  });
+
+  it('rejects timed-out subscriptions without leaving the transport connecting', async () => {
+    mockChannel.subscribe.mockImplementation((callback: (status: string) => void) => callback('TIMED_OUT'));
+    const provider = new SupabaseRealtimeProvider();
+    const connecting = provider.connect('gig-1', 'user-1', true);
+    let failure: unknown;
+    connecting.catch(error => { failure = error; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(failure).toEqual(new Error('Supabase realtime error: TIMED_OUT'));
+    expect(provider.status).toBe('disconnected');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores stale subscription callbacks after disconnect', async () => {
+    const provider = new SupabaseRealtimeProvider();
+    await provider.connect('gig-1', 'user-1', true);
+    const subscribed = mockChannel.subscribe.mock.calls[0][0];
+    provider.disconnect();
+    subscribed('SUBSCRIBED');
+    expect(provider.status).toBe('disconnected');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('restores connected status after both private channels recover', async () => {
+    const provider = new SupabaseRealtimeProvider();
+    await provider.connect('gig-1', 'user-1', true);
+    const controlStatus = mockChannel.subscribe.mock.calls[0][0];
+
+    controlStatus('CHANNEL_ERROR');
+    expect(provider.status).toBe('disconnected');
+    controlStatus('SUBSCRIBED');
+    expect(provider.status).toBe('connected');
+  });
+
+  it('rejects authority-shaped payloads delivered on the member channel', async () => {
+    const provider = new SupabaseRealtimeProvider();
+    const handler = vi.fn();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    provider.onMessage(handler);
+    await provider.connect('gig-1', 'user-1', false);
+
+    const memberMessage = mockChannel.on.mock.calls[1][2];
+    memberMessage({ payload: { type: 'SONG_CHANGE', songId: 'forged', timestamp: 999 } });
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith('Ignored authority event on Supabase member channel');
+    warning.mockRestore();
+  });
+
+  it('preserves shared message identity on both send and receive', async () => {
+    const provider = new SupabaseRealtimeProvider();
+    const handler = vi.fn();
+    provider.onMessage(handler);
+    await provider.connect('gig-1', 'user-1', true);
+    const message = { type: 'GIG_STATUS' as const, status: 'paused' as const, timestamp: 123, messageId: 'event-1' };
+    provider.send(message);
+    mockChannel.on.mock.calls[0][2]({ payload: message });
+    expect(mockChannel.send).toHaveBeenCalledWith({ type: 'broadcast', event: 'sync', payload: message });
+    expect(handler).toHaveBeenCalledWith(message);
+  });
+
+  it.each(['client', 'subscription'])('reports disconnected when %s setup throws', async failurePoint => {
+    if (failurePoint === 'client') {
+      vi.mocked(createClient).mockImplementationOnce(() => { throw new Error('setup failed'); });
+    } else {
+      mockChannel.subscribe.mockImplementation(() => { throw new Error('setup failed'); });
+    }
+    const provider = new SupabaseRealtimeProvider();
+    await expect(provider.connect('gig-1', 'user-1', true)).rejects.toThrow('setup failed');
+    expect(provider.status).toBe('disconnected');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['error', 'timed out'])('rejects non-ok broadcast acknowledgements: %s', async status => {
+    const provider = new SupabaseRealtimeProvider();
+    await provider.connect('gig-1', 'user-1', true);
+    mockChannel.send.mockResolvedValue(status);
+
+    await expect(provider.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 }))
+      .rejects.toThrow(`Supabase sync send failed: ${status}`);
+    provider.disconnect();
   });
 
   it('sends messages', async () => {
@@ -66,7 +176,7 @@ describe('SupabaseRealtimeProvider', () => {
     
     await provider.connect('gig-1', 'user-1', true);
     
-    const onCallback = mockChannel.on.mock.calls[0][2];
+    const onCallback = mockChannel.on.mock.calls[1][2];
     onCallback({ payload: { type: 'PING', from: 'user-2' } });
     
     expect(mockChannel.send).toHaveBeenCalledWith({

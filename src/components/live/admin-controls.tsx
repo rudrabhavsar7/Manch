@@ -7,13 +7,15 @@ import { useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { SyncMessage } from '@/lib/sync/message-types';
 import { FooterCenterControls } from './footer-center-controls';
+import type { PhotoRotation } from '@/stores/ui-store';
 
 interface AdminControlsProps {
   songIds: string[];
   onSend: (msg: SyncMessage) => void;
+  onSavePhotoRotation?: (photoId: string, rotation: PhotoRotation) => Promise<void> | void;
 }
 
-export function AdminControls({ songIds, onSend }: AdminControlsProps) {
+export function AdminControls({ songIds, onSend, onSavePhotoRotation }: AdminControlsProps) {
   const activeSongId = useGigStore((state) => state.activeSongId);
   const setActiveSongId = useGigStore((state) => state.setActiveSongId);
   const setStatus = useGigStore((state) => state.setStatus);
@@ -98,7 +100,7 @@ export function AdminControls({ songIds, onSend }: AdminControlsProps) {
         </Button>
       </div>
 
-      <FooterCenterControls className="flex-1 min-w-0" />
+      <FooterCenterControls className="flex-1 min-w-0" onSaveRotation={onSavePhotoRotation} />
       
       <Button 
         variant="destructive" 

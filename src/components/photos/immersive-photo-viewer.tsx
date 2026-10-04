@@ -11,6 +11,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { useUIStore } from '@/stores/ui-store';
+import type { PhotoRotation } from '@/stores/ui-store';
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,11 +21,15 @@ import {
   Minimize2,
   Maximize2,
   Ellipsis,
+  RotateCw,
+  Save,
 } from 'lucide-react';
 
 export interface ViewerPhoto {
   id: string;
   url: string;
+  rotation?: PhotoRotation;
+  loadedAt?: number;
 }
 
 const PHOTO_MIN_SCALE = 1;
@@ -53,6 +58,7 @@ interface ImmersivePhotoViewerProps {
   songNav?: React.ReactNode;
   className?: string;
   hideBottomCluster?: boolean;
+  onSaveRotation?: (photoId: string, rotation: PhotoRotation) => Promise<void> | void;
 }
 
 export function ImmersivePhotoViewer({
@@ -69,17 +75,24 @@ export function ImmersivePhotoViewer({
   songNav,
   className = '',
   hideBottomCluster = false,
+  onSaveRotation,
 }: ImmersivePhotoViewerProps) {
   const [index, setIndex] = useState(initialIndex);
   const [scale, setScale] = useState(PHOTO_MIN_SCALE);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [showChrome, setShowChrome] = useState(!immersive);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [savingRotation, setSavingRotation] = useState(false);
 
   const storeScale = useUIStore((s) => s.photoScale);
   const storeIndex = useUIStore((s) => s.photoIndex);
   const setStoreScale = useUIStore((s) => s.setPhotoScale);
   const setStoreIndex = useUIStore((s) => s.setPhotoIndex);
+  const photoRotation = useUIStore((s) => s.photoRotation);
+  const setPhotoContext = useUIStore((s) => s.setPhotoContext);
+  const rotatePhoto = useUIStore((s) => s.rotatePhoto);
+  const savedPhotoRotations = useUIStore((s) => s.savedPhotoRotations);
+  const markPhotoRotationSaved = useUIStore((s) => s.markPhotoRotationSaved);
 
   const prevStoreIndexRef = useRef(initialIndex);
   const prevStoreScaleRef = useRef(PHOTO_MIN_SCALE);
@@ -132,6 +145,11 @@ export function ImmersivePhotoViewer({
     setOffset({ x: 0, y: 0 });
     setStoreScale(PHOTO_MIN_SCALE);
   }, [safeIndex, setStoreScale]);
+
+  useEffect(() => {
+    const photo = photos[safeIndex];
+    if (photo) setPhotoContext(photo.id, photo.rotation ?? 0, photo.loadedAt);
+  }, [photos, safeIndex, setPhotoContext]);
 
   useEffect(() => {
     if (scale === PHOTO_MIN_SCALE && (offset.x !== 0 || offset.y !== 0)) {
@@ -393,6 +411,19 @@ export function ImmersivePhotoViewer({
       >
         <ZoomOut className="h-4 w-4" />
       </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label="Rotate photo clockwise"
+        data-testid="photo-rotate"
+        className="text-textPrimary"
+        onClick={() => {
+          resetZoom();
+          rotatePhoto();
+        }}
+      >
+        <RotateCw className="h-4 w-4" />
+      </Button>
       <span
         data-testid="photo-zoom-level"
         className="text-xs font-mono text-muted-foreground w-10 text-center"
@@ -422,6 +453,35 @@ export function ImmersivePhotoViewer({
         <Scan className="h-4 w-4 sm:mr-1" />
         <span className="hidden sm:inline">Fit</span>
       </Button>
+      {onSaveRotation && (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label="Save rotation"
+          data-testid="photo-save-rotation"
+          disabled={
+            savingRotation ||
+            photoRotation === (savedPhotoRotations[photos[safeIndex]?.id] ?? 0)
+          }
+          className="text-textPrimary"
+          onClick={async () => {
+            const photoId = photos[safeIndex]?.id;
+            if (!photoId) return;
+            setSavingRotation(true);
+            try {
+              await onSaveRotation(photoId, photoRotation);
+              markPhotoRotationSaved(photoId, photoRotation);
+            } catch (error) {
+              console.error('Failed to save photo rotation:', error);
+            } finally {
+              setSavingRotation(false);
+            }
+          }}
+        >
+          <Save className="h-4 w-4 sm:mr-1" />
+          <span className="hidden sm:inline">Save</span>
+        </Button>
+      )}
     </>
   );
 
@@ -431,6 +491,7 @@ export function ImmersivePhotoViewer({
       data-testid="photo-viewer"
       data-immersive={immersive}
       className={rootClass}
+      style={{ containerType: 'size' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -445,8 +506,10 @@ export function ImmersivePhotoViewer({
         alt="Song photo"
         className="max-w-full max-h-full object-contain select-none"
         style={{
-          transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+          transform: `translate(${offset.x}px, ${offset.y}px) rotate(${photoRotation}deg) scale(${scale})`,
           cursor: scale > PHOTO_MIN_SCALE ? 'grab' : 'default',
+          maxWidth: photoRotation % 180 === 0 ? '100%' : '100cqh',
+          maxHeight: photoRotation % 180 === 0 ? '100%' : '100cqw',
         }}
         draggable={false}
       />

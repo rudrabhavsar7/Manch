@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export type PhotoRotation = 0 | 90 | 180 | 270;
+
 interface UIState {
   theme: 'dark' | 'light';
   fontSize: number;
@@ -12,6 +14,10 @@ interface UIState {
   photoIndex: number;
   photoCount: number;
   isViewingPhoto: boolean;
+  photoId: string | null;
+  photoRotation: PhotoRotation;
+  savedPhotoRotations: Record<string, PhotoRotation>;
+  savedPhotoRotationVersions: Record<string, number>;
   
   setTheme: (theme: 'dark' | 'light') => void;
   setFontSize: (size: number) => void;
@@ -25,6 +31,11 @@ interface UIState {
   setPhotoIndex: (index: number) => void;
   setPhotoCount: (count: number) => void;
   setIsViewingPhoto: (isViewing: boolean) => void;
+  setPhotoContext: (photoId: string, savedRotation: PhotoRotation, loadedAt?: number) => void;
+  setPhotoRotation: (rotation: PhotoRotation) => void;
+  rotatePhoto: () => void;
+  markPhotoRotationSaved: (photoId: string, rotation: PhotoRotation, savedAt?: number) => void;
+  applySavedPhotoRotation: (photoId: string, rotation: PhotoRotation, savedAt?: number) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -40,6 +51,10 @@ export const useUIStore = create<UIState>()(
       photoIndex: 0,
       photoCount: 0,
       isViewingPhoto: false,
+      photoId: null,
+      photoRotation: 0,
+      savedPhotoRotations: {},
+      savedPhotoRotationVersions: {},
 
       setTheme: (theme) => set({ theme }),
       setFontSize: (size) => set({ fontSize: size }),
@@ -58,6 +73,47 @@ export const useUIStore = create<UIState>()(
       setPhotoIndex: (index) => set({ photoIndex: index }),
       setPhotoCount: (count) => set({ photoCount: count }),
       setIsViewingPhoto: (isViewing) => set({ isViewingPhoto: isViewing }),
+      setPhotoContext: (photoId, savedRotation, loadedAt = 0) => set((state) => {
+        const previousSaved = state.savedPhotoRotations[photoId];
+        const previousVersion = state.savedPhotoRotationVersions[photoId] ?? -Infinity;
+        const incomingIsNewer = loadedAt >= previousVersion;
+        const baseline = incomingIsNewer ? savedRotation : (previousSaved ?? savedRotation);
+        const samePhoto = state.photoId === photoId;
+        const locallyDirty = samePhoto
+          && previousSaved !== undefined
+          && state.photoRotation !== previousSaved;
+        return {
+          photoId,
+          photoRotation: locallyDirty ? state.photoRotation : baseline,
+          savedPhotoRotations: {
+            ...state.savedPhotoRotations,
+            [photoId]: baseline,
+          },
+          savedPhotoRotationVersions: {
+            ...state.savedPhotoRotationVersions,
+            [photoId]: Math.max(previousVersion, loadedAt),
+          },
+        };
+      }),
+      setPhotoRotation: (photoRotation) => set({ photoRotation }),
+      rotatePhoto: () => set((state) => ({
+        photoRotation: ((state.photoRotation + 90) % 360) as PhotoRotation,
+      })),
+      markPhotoRotationSaved: (photoId, rotation, savedAt = Date.now()) => set((state) => {
+        if (savedAt < (state.savedPhotoRotationVersions[photoId] ?? -Infinity)) return state;
+        return {
+          savedPhotoRotations: { ...state.savedPhotoRotations, [photoId]: rotation },
+          savedPhotoRotationVersions: { ...state.savedPhotoRotationVersions, [photoId]: savedAt },
+        };
+      }),
+      applySavedPhotoRotation: (photoId, rotation, savedAt = Date.now()) => set((state) => {
+        if (savedAt < (state.savedPhotoRotationVersions[photoId] ?? -Infinity)) return state;
+        return {
+          savedPhotoRotations: { ...state.savedPhotoRotations, [photoId]: rotation },
+          savedPhotoRotationVersions: { ...state.savedPhotoRotationVersions, [photoId]: savedAt },
+          ...(state.photoId === photoId ? { photoRotation: rotation } : {}),
+        };
+      }),
     }),
     {
       name: 'ui-storage',

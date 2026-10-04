@@ -25,6 +25,7 @@ export interface SongPickerProps {
 export function SongPicker({ excludeSongIds = [], onSelect }: SongPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(false);
   const supabase = useSupabase();
@@ -79,6 +80,18 @@ export function SongPicker({ excludeSongIds = [], onSelect }: SongPickerProps) {
       return matchTitle || matchArtist;
     });
 
+  const pageSize = 20;
+  const pageCount = Math.ceil(filteredSongs.length / pageSize);
+  const currentPage = Math.min(page, Math.max(pageCount, 1));
+  const pageSongs = filteredSongs.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  useEffect(() => {
+    setPage(currentPage);
+  }, [currentPage]);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -102,7 +115,10 @@ export function SongPicker({ excludeSongIds = [], onSelect }: SongPickerProps) {
           <Input
             placeholder="Search songs..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-9 bg-elevated border-stageBorder focus-visible:ring-2 focus-visible:ring-stageAccent shadow-none text-textPrimary"
             aria-label="Search songs"
           />
@@ -112,7 +128,7 @@ export function SongPicker({ excludeSongIds = [], onSelect }: SongPickerProps) {
           {loading ? (
             <p className="text-center text-textSecondary py-6">Loading songs...</p>
           ) : filteredSongs.length > 0 ? (
-            filteredSongs.map((song) => (
+            pageSongs.map((song) => (
               <button
                 key={song.id}
                 type="button"
@@ -147,6 +163,34 @@ export function SongPicker({ excludeSongIds = [], onSelect }: SongPickerProps) {
             <p className="text-center text-textSecondary py-6">No songs found</p>
           )}
         </div>
+        {filteredSongs.length > pageSize && (
+          <nav
+            aria-label="Song pagination"
+            className="flex items-center justify-between border-t border-stageBorder pt-3 text-sm text-textSecondary"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="border-stageBorder text-textPrimary hover:bg-elevated"
+              onClick={() => setPage((current) => Math.max(current - 1, 1))}
+              disabled={currentPage === 1}
+            >
+              Previous
+            </Button>
+            <span>
+              {`${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filteredSongs.length)} of ${filteredSongs.length}`}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-stageBorder text-textPrimary hover:bg-elevated"
+              onClick={() => setPage((current) => Math.min(current + 1, pageCount))}
+              disabled={currentPage === pageCount}
+            >
+              Next
+            </Button>
+          </nav>
+        )}
       </DialogContent>
     </Dialog>
   );

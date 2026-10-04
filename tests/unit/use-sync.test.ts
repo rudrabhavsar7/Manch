@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { useSync } from '../../src/hooks/use-sync';
 import { useGigStore } from '../../src/stores/gig-store';
 import { useSyncStore } from '../../src/stores/sync-store';
+import { useUIStore } from '../../src/stores/ui-store';
 
 const { fetchSongsByIdsMock, cacheGigStateMock } = vi.hoisted(() => ({
   fetchSongsByIdsMock: vi.fn(),
@@ -41,6 +42,7 @@ describe('useSync', () => {
   beforeEach(() => {
     useGigStore.setState(useGigStore.getInitialState());
     useSyncStore.setState(useSyncStore.getInitialState());
+    useUIStore.setState(useUIStore.getInitialState());
   });
 
   it('connects to engine', async () => {
@@ -65,6 +67,84 @@ describe('useSync', () => {
     });
 
     expect(useGigStore.getState().activeSongId).toBe('song-2');
+  });
+
+  it('ignores an older song change arriving after a newer transport delivery', async () => {
+    const { result } = renderHook(() => useSync());
+    await act(async () => {
+      await result.current.connect('gig-1', 'user-1', false);
+    });
+
+    act(() => {
+      (global as any).triggerMessage({ type: 'SONG_CHANGE', songId: 'song-new', timestamp: 200 });
+      (global as any).triggerMessage({ type: 'SONG_CHANGE', songId: 'song-old', timestamp: 100 });
+    });
+
+    expect(useGigStore.getState().activeSongId).toBe('song-new');
+  });
+
+  it('orders authority updates per sender sequence instead of cross-device clocks', async () => {
+    const { result } = renderHook(() => useSync());
+    await act(async () => {
+      await result.current.connect('gig-1', 'user-1', false);
+    });
+
+    act(() => {
+      (global as any).triggerMessage({
+        type: 'SONG_CHANGE', songId: 'host-song', timestamp: 10_000,
+        senderId: 'host', sequence: 1,
+      });
+      (global as any).triggerMessage({
+        type: 'SONG_CHANGE', songId: 'coadmin-song', timestamp: 100,
+        senderId: 'coadmin', sequence: 1,
+      });
+      (global as any).triggerMessage({
+        type: 'SONG_CHANGE', songId: 'delayed-host-song', timestamp: 20_000,
+        senderId: 'host', sequence: 0,
+      });
+    });
+
+    expect(useGigStore.getState().activeSongId).toBe('coadmin-song');
+  });
+
+  it('accepts sequence restart from a new sender session after reconnect', async () => {
+    const { result } = renderHook(() => useSync());
+    await act(async () => {
+      await result.current.connect('gig-1', 'user-1', false);
+    });
+
+    act(() => {
+      (global as any).triggerMessage({
+        type: 'SONG_CHANGE', songId: 'before-refresh', timestamp: 100,
+        senderId: 'host', senderSessionId: 'session-1', sequence: 20,
+      });
+      (global as any).triggerMessage({
+        type: 'SONG_CHANGE', songId: 'after-refresh', timestamp: 101,
+        senderId: 'host', senderSessionId: 'session-2', sequence: 1,
+      });
+    });
+
+    expect(useGigStore.getState().activeSongId).toBe('after-refresh');
+  });
+
+  it('applies a saved photo rotation received from the gig', async () => {
+    useUIStore.getState().setPhotoContext('photo-1', 0);
+    const { result } = renderHook(() => useSync());
+    await act(async () => {
+      await result.current.connect('gig-1', 'user-1', false);
+    });
+
+    act(() => {
+      (global as any).triggerMessage({
+        type: 'PHOTO_ROTATION_SAVED',
+        photoId: 'photo-1',
+        rotation: 270,
+        timestamp: 123,
+      });
+    });
+
+    expect(useUIStore.getState().photoRotation).toBe(270);
+    expect(useUIStore.getState().savedPhotoRotations['photo-1']).toBe(270);
   });
 
   it('updates store members on MEMBER_JOIN message', async () => {
@@ -146,6 +226,35 @@ describe('useSync', () => {
       await waitFor(() => {
         expect(useGigStore.getState().activeSongId).toBe('x');
       });
+    });
+
+    it('does not let an older fetch overwrite a newer setlist update', async () => {
+      useGigStore.getState().setGig('gig-1', 'admin');
+      useGigStore.getState().setSongIds(['a']);
+      let resolveOld!: (songs: any[]) => void;
+      let resolveNew!: (songs: any[]) => void;
+      fetchSongsByIdsMock
+        .mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }))
+        .mockImplementationOnce(() => new Promise(resolve => { resolveNew = resolve; }));
+
+      const { result } = renderHook(() => useSync());
+      await act(async () => {
+        await result.current.connect('gig-1', 'user-1', false);
+      });
+
+      act(() => {
+        (global as any).triggerMessage({
+          type: 'SETLIST_UPDATE', songIds: ['old'], setlistId: 'sl-old', timestamp: 100,
+        });
+        (global as any).triggerMessage({
+          type: 'SETLIST_UPDATE', songIds: ['new'], setlistId: 'sl-new', timestamp: 200,
+        });
+      });
+      await act(async () => resolveNew([{ id: 'new' }]));
+      await act(async () => resolveOld([{ id: 'old' }]));
+
+      expect(useGigStore.getState().songIds).toEqual(['new']);
+      expect(useGigStore.getState().activeSetlistId).toBe('sl-new');
     });
   });
 

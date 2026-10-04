@@ -14,12 +14,15 @@ import { throttle } from '@/lib/utils/throttle';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { ImmersivePhotoViewer } from '@/components/photos/immersive-photo-viewer';
 import { FileText, Image as ImageIcon } from 'lucide-react';
+import type { PhotoRotation } from '@/stores/ui-store';
 
 type Song = Tables<'songs'>;
 
 export interface SongPhoto {
   id: string;
   url: string;
+  rotation?: PhotoRotation;
+  loadedAt?: number;
 }
 
 interface SongDisplayProps {
@@ -29,9 +32,10 @@ interface SongDisplayProps {
   photos?: SongPhoto[];
   songs?: Song[];
   onSongSelect?: (songId: string) => void;
+  onSavePhotoRotation?: (photoId: string, rotation: PhotoRotation) => Promise<void> | void;
 }
 
-export function SongDisplay({ song, isAdmin, send, photos = [], songs = [], onSongSelect }: SongDisplayProps) {
+export function SongDisplay({ song, isAdmin, send, photos = [], songs = [], onSongSelect, onSavePhotoRotation }: SongDisplayProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const fontSize = useUIStore((state) => state.fontSize);
   const transpose = useUIStore((state) => state.transposeMap[song?.id || ''] || 0);
@@ -243,6 +247,7 @@ export function SongDisplay({ song, isAdmin, send, photos = [], songs = [], onSo
           onSwipeSong={swipeSong}
           sheetExtra={sheetExtra}
           hideBottomCluster={true}
+          onSaveRotation={onSavePhotoRotation}
         />
       ) : (
         <div

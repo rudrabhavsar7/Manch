@@ -1,4 +1,4 @@
-import { SyncMessage, ConnectionStatus, TransportProvider } from './message-types';
+import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { WebRTCSignaling, SignalMessage } from './signaling';
 
 const ICE_SERVERS = {
@@ -39,8 +39,10 @@ export class WebRTCProvider implements TransportProvider {
 
   private connectPromiseResolve: (() => void) | null = null;
   private connectPromiseReject: ((err: Error) => void) | null = null;
+  private connectionAttempt = 0;
 
   async connect(gigId: string, userId: string, isHost: boolean): Promise<void> {
+    const attempt = ++this.connectionAttempt;
     this.gigId = gigId;
     this.userId = userId;
     this.isHost = isHost;
@@ -65,28 +67,29 @@ export class WebRTCProvider implements TransportProvider {
         reject(err);
       };
 
-      if (!isHost) {
-        timeout = setTimeout(() => {
-          if (!isResolved) {
-            this.connectPromiseReject?.(new Error('WebRTC connection timeout'));
-          }
-        }, 7000);
-      }
+      timeout = setTimeout(() => {
+        if (!isResolved) {
+          this.connectPromiseReject?.(new Error('WebRTC connection timeout'));
+        }
+      }, 7000);
 
       this.signaling.connect(gigId, userId).then(() => {
+        if (attempt !== this.connectionAttempt) return;
         if (!isHost) {
           this.signaling.send({ type: 'JOIN', from: userId });
-        } else {
-          this.setStatus('connected');
-          this.connectPromiseResolve?.();
         }
       }).catch(e => {
+        if (attempt !== this.connectionAttempt) return;
         this.connectPromiseReject?.(e);
       });
     });
   }
 
   disconnect(): void {
+    this.connectionAttempt++;
+    this.connectPromiseReject?.(new Error('WebRTC disconnected'));
+    this.connectPromiseResolve = null;
+    this.connectPromiseReject = null;
     this.stopHeartbeat();
     this.signaling.disconnect();
     
@@ -103,9 +106,17 @@ export class WebRTCProvider implements TransportProvider {
     const data = JSON.stringify(message);
     this.channels.forEach(channel => {
       if (channel.readyState === 'open') {
-        channel.send(data);
+        this.sendToChannel(channel, data);
       }
     });
+  }
+
+  private sendToChannel(channel: RTCDataChannel, data: string) {
+    try {
+      channel.send(data);
+    } catch (error) {
+      console.warn('WebRTC sync send failed', error);
+    }
   }
 
   onMessage(handler: (message: SyncMessage) => void): void {
@@ -211,6 +222,10 @@ export class WebRTCProvider implements TransportProvider {
       if (this.onMessageHandler) {
         try {
           const msg = JSON.parse(event.data) as SyncMessage;
+          if (this.isHost && isAuthorityMessage(msg)) {
+            console.warn('Ignored authority event from a non-host WebRTC peer');
+            return;
+          }
           if (msg.type === 'PING') {
             channel.send(JSON.stringify({ type: 'PONG', from: this.userId, timestamp: Date.now() }));
             return;
@@ -220,7 +235,7 @@ export class WebRTCProvider implements TransportProvider {
             // Rebroadcast to all other peers
             this.channels.forEach((otherChannel, otherPeerId) => {
               if (otherPeerId !== peerId && otherChannel.readyState === 'open') {
-                otherChannel.send(event.data);
+                this.sendToChannel(otherChannel, event.data);
               }
             });
           }
@@ -246,9 +261,10 @@ export class WebRTCProvider implements TransportProvider {
         this.connectPromiseResolve?.();
       }
     } else {
-      if (this.status === 'connected' && !this.isHost) {
+      if (this.status === 'connected') {
+        this.stopHeartbeat();
         this.setStatus('reconnecting');
-        if (this.userId) {
+        if (!this.isHost && this.userId) {
           this.signaling.send({ type: 'JOIN', from: this.userId });
         }
       }

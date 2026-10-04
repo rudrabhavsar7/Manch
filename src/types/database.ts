@@ -393,6 +393,7 @@ export interface Database {
           song_id: string;
           storage_path: string;
           position: number;
+          rotation_degrees: number;
           created_at: string;
         };
         Insert: {
@@ -400,6 +401,7 @@ export interface Database {
           song_id: string;
           storage_path: string;
           position?: number;
+          rotation_degrees?: number;
           created_at?: string;
         };
         Update: {
@@ -407,6 +409,7 @@ export interface Database {
           song_id?: string;
           storage_path?: string;
           position?: number;
+          rotation_degrees?: number;
           created_at?: string;
         };
         Relationships: [
@@ -424,7 +427,14 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      save_song_photo_rotation: {
+        Args: {
+          p_gig_id: string;
+          p_photo_id: string;
+          p_rotation_degrees: number;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;
