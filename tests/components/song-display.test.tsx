@@ -226,7 +226,7 @@ describe('SongDisplay photo zoom & immersive', () => {
     fireEvent.pointerDown(viewer, { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true });
     fireEvent.pointerMove(viewer, { clientX: 150, clientY: 120, pointerId: 1, isPrimary: true });
     fireEvent.pointerUp(viewer, { pointerId: 1, isPrimary: true });
-    expect(img.style.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(img.style.transform).toBe('translate(0px, 0px) rotate(0deg) scale(1)');
 
     fireEvent.wheel(viewer, { deltaY: -100 });
     fireEvent.pointerDown(viewer, { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true });

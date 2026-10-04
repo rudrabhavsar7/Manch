@@ -1,55 +1,93 @@
-import { SyncMessage, ConnectionStatus, TransportProvider } from './message-types';
+import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { WebRTCProvider } from './webrtc-provider';
 import { SupabaseRealtimeProvider } from './supabase-provider';
 
 export class SyncEngine {
-  private webrtc: WebRTCProvider;
-  private supabase: SupabaseRealtimeProvider;
+  private webrtc: TransportProvider;
+  private supabase: TransportProvider;
   public activeTransport: TransportProvider | null = null;
+  private enabled = false;
+  private seenMessageIds = new Set<string>();
+  private supabaseOutbox = new Map<string, SyncMessage>();
+  private isHost = false;
+  private supabaseRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private supabaseRetryDelay = 250;
+  private senderId: string | null = null;
+  private senderSessionId: string | null = null;
+  private nextSequence = 0;
   
   private onMessageHandler: ((msg: SyncMessage) => void) | null = null;
   private onStatusChangeHandler: ((status: ConnectionStatus, transport: 'webrtc' | 'supabase' | 'none') => void) | null = null;
   
   constructor(webrtc?: TransportProvider, supabase?: TransportProvider) {
-    this.webrtc = (webrtc as WebRTCProvider) || new WebRTCProvider();
-    this.supabase = (supabase as SupabaseRealtimeProvider) || new SupabaseRealtimeProvider();
+    this.webrtc = webrtc || new WebRTCProvider();
+    this.supabase = supabase || new SupabaseRealtimeProvider();
     
     this.webrtc.onMessage(this.handleMessage.bind(this));
     this.supabase.onMessage(this.handleMessage.bind(this));
     
-    this.webrtc.onStatusChange((status) => this.handleTransportStatusChange('webrtc', status));
-    this.supabase.onStatusChange((status) => this.handleTransportStatusChange('supabase', status));
+    this.webrtc.onStatusChange(() => this.updateTransportStatus());
+    this.supabase.onStatusChange(() => this.updateTransportStatus());
   }
   
   async connect(gigId: string, userId: string, isHost: boolean): Promise<void> {
-    try {
-      this.onStatusChangeHandler?.('connecting', 'webrtc');
-      await this.webrtc.connect(gigId, userId, isHost);
-      this.activeTransport = this.webrtc;
-      
-      this.supabase.connect(gigId, userId, isHost).catch(e => {
-        console.warn('Fallback Supabase failed to connect', e);
-      });
-    } catch (e) {
-      console.warn('WebRTC connection failed, falling back to Supabase', e);
-      this.activeTransport = this.supabase;
-      this.onStatusChangeHandler?.('connecting', 'supabase');
-      await this.supabase.connect(gigId, userId, isHost);
-      this.activeTransport = this.supabase;
-      this.onStatusChangeHandler?.('connected', 'supabase');
-    }
+    this.enabled = true;
+    this.isHost = isHost;
+    this.senderId = userId;
+    this.senderSessionId = globalThis.crypto?.randomUUID?.()
+      || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    this.nextSequence = 0;
+    this.seenMessageIds.clear();
+    this.supabaseOutbox.clear();
+    this.clearSupabaseRetry();
+    this.onStatusChangeHandler?.('connecting', 'supabase');
+    const connectTransport = async (transport: TransportProvider) => {
+      try {
+        await transport.connect(gigId, userId, isHost);
+        this.updateTransportStatus();
+      } catch (error) {
+        console.warn(`${transport.type} failed to connect`, error);
+        this.updateTransportStatus();
+        throw error;
+      }
+    };
+    // Resolve as soon as either path is usable; the other keeps connecting.
+    await Promise.any([connectTransport(this.supabase), connectTransport(this.webrtc)]);
   }
 
   disconnect(): void {
+    this.enabled = false;
+    this.isHost = false;
+    this.senderId = null;
+    this.senderSessionId = null;
+    this.nextSequence = 0;
     this.webrtc.disconnect();
     this.supabase.disconnect();
     this.activeTransport = null;
+    this.seenMessageIds.clear();
+    this.supabaseOutbox.clear();
+    this.clearSupabaseRetry();
     this.onStatusChangeHandler?.('disconnected', 'none');
   }
   
   send(message: SyncMessage): void {
-    if (this.activeTransport) {
-      this.activeTransport.send(message);
+    if (!this.enabled) return;
+    const wireMessage: SyncMessage = {
+      ...message,
+      messageId: message.messageId || globalThis.crypto?.randomUUID?.()
+        || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+      senderId: message.senderId || this.senderId || undefined,
+      senderSessionId: message.senderSessionId || this.senderSessionId || undefined,
+      sequence: message.sequence ?? ++this.nextSequence,
+    };
+    this.rememberMessage(wireMessage.messageId!);
+    if (this.webrtc.status === 'connected' && (this.isHost || !isAuthorityMessage(wireMessage))) {
+      this.sendOn(this.webrtc, wireMessage);
+    }
+    if (this.supabase.status === 'connected') {
+      this.sendOn(this.supabase, wireMessage);
+    } else {
+      this.queueForSupabase(wireMessage);
     }
   }
 
@@ -62,28 +100,110 @@ export class SyncEngine {
   }
   
   private handleMessage(msg: SyncMessage) {
-    if (this.onMessageHandler) {
-      this.onMessageHandler(msg);
+    if (!this.enabled) return;
+    if (msg.messageId) {
+      if (this.seenMessageIds.has(msg.messageId)) return;
+      this.rememberMessage(msg.messageId);
+    }
+    this.onMessageHandler?.(msg);
+  }
+
+  private rememberMessage(messageId: string) {
+    this.seenMessageIds.add(messageId);
+    if (this.seenMessageIds.size > 1024) {
+      this.seenMessageIds.delete(this.seenMessageIds.values().next().value!);
     }
   }
-  
-  private handleTransportStatusChange(transportType: 'webrtc' | 'supabase', status: ConnectionStatus) {
-    if (transportType === 'webrtc') {
-      if (status === 'connected') {
-        this.activeTransport = this.webrtc;
-        this.onStatusChangeHandler?.('connected', 'webrtc');
-      } else if (status === 'disconnected' || status === 'reconnecting') {
-        this.activeTransport = this.supabase;
-        this.onStatusChangeHandler?.(this.supabase.status, 'supabase');
-      } else {
-        if (this.activeTransport === this.webrtc) {
-          this.onStatusChangeHandler?.(status, 'webrtc');
-        }
+
+  private sendOn(transport: TransportProvider, message: SyncMessage) {
+    try {
+      const result = transport.send(message);
+      if (result && typeof result.then === 'function') {
+        void result.then(() => {
+          if (transport.type === 'supabase') this.supabaseRetryDelay = 250;
+        }).catch(error => this.handleSendFailure(transport, message, error));
       }
-    } else if (transportType === 'supabase') {
-      if (this.activeTransport === this.supabase) {
-        this.onStatusChangeHandler?.(status, 'supabase');
-      }
+    } catch (error) {
+      this.handleSendFailure(transport, message, error);
     }
+  }
+
+  private handleSendFailure(
+    transport: TransportProvider,
+    message: SyncMessage,
+    error: unknown,
+  ) {
+    console.warn(`${transport.type} failed to send sync message`, error);
+    if (transport.type !== 'supabase' || !this.enabled) return;
+    this.queueForSupabase(message);
+    this.scheduleSupabaseRetry();
+  }
+
+  private queueForSupabase(message: SyncMessage) {
+    const key = this.outboxKey(message);
+    if (!key) return;
+    const existing = this.supabaseOutbox.get(key);
+    if (!existing || message.timestamp >= existing.timestamp) {
+      this.supabaseOutbox.set(key, message);
+    }
+  }
+
+  private outboxKey(message: SyncMessage): string | null {
+    switch (message.type) {
+      case 'PING':
+      case 'PONG':
+        return null;
+      case 'MEMBER_ROLE':
+      case 'MEMBER_JOIN':
+        return `${message.type}:${message.userId}`;
+      case 'GIG_STATE_REQUEST':
+        return `${message.type}:${message.from}`;
+      case 'PHOTO_ROTATION_SAVED':
+        return `${message.type}:${message.photoId}`;
+      default:
+        return message.type;
+    }
+  }
+
+  private flushSupabaseOutbox() {
+    if (this.supabase.status !== 'connected' || this.supabaseOutbox.size === 0) return;
+    this.clearSupabaseRetry(false);
+    const queued = [...this.supabaseOutbox.values()];
+    this.supabaseOutbox.clear();
+    queued.forEach(message => this.sendOn(this.supabase, message));
+  }
+
+  private scheduleSupabaseRetry() {
+    if (
+      this.supabaseRetryTimer
+      || this.supabase.status !== 'connected'
+      || this.supabaseOutbox.size === 0
+    ) return;
+    const delay = this.supabaseRetryDelay;
+    this.supabaseRetryDelay = Math.min(this.supabaseRetryDelay * 2, 4000);
+    this.supabaseRetryTimer = setTimeout(() => {
+      this.supabaseRetryTimer = null;
+      this.flushSupabaseOutbox();
+    }, delay);
+  }
+
+  private clearSupabaseRetry(resetDelay = true) {
+    if (this.supabaseRetryTimer) clearTimeout(this.supabaseRetryTimer);
+    this.supabaseRetryTimer = null;
+    if (resetDelay) this.supabaseRetryDelay = 250;
+  }
+
+  private updateTransportStatus() {
+    if (!this.enabled) return;
+    this.activeTransport = this.webrtc.status === 'connected' ? this.webrtc
+      : this.supabase.status === 'connected' ? this.supabase : null;
+    this.flushSupabaseOutbox();
+    if (this.activeTransport) {
+      this.onStatusChangeHandler?.('connected', this.activeTransport.type);
+      return;
+    }
+    const pending = [this.supabase, this.webrtc].find(transport =>
+      transport.status === 'connecting' || transport.status === 'reconnecting');
+    this.onStatusChangeHandler?.(pending?.status || 'disconnected', pending?.type || 'none');
   }
 }

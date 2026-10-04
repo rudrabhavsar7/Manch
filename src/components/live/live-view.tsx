@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Menu, Users, ArrowLeft } from 'lucide-react';
@@ -21,6 +21,7 @@ import { ConnectionBadge } from '@/components/gigs/connection-badge';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import type { PhotoRotation } from '@/stores/ui-store';
 
 type Gig = Tables<'gigs'>;
 type Song = Tables<'songs'>;
@@ -104,6 +105,22 @@ export function LiveView({ gig, songs, songIds, queue, myRole, userId }: LiveVie
       setSetlistOpen(false);
     }
   };
+
+  const handleSavePhotoRotation = useCallback(async (photoId: string, rotation: PhotoRotation) => {
+    const { error } = await supabase.rpc('save_song_photo_rotation', {
+      p_gig_id: gig.id,
+      p_photo_id: photoId,
+      p_rotation_degrees: rotation,
+    });
+    if (error) throw error;
+
+    send({
+      type: 'PHOTO_ROTATION_SAVED',
+      photoId,
+      rotation,
+      timestamp: Date.now(),
+    });
+  }, [gig.id, send, supabase]);
 
   const handleSwitchSetlist = async (item: QueueItem) => {
     if (!isAdmin || item.setlistId === activeSetlistId) return;
@@ -279,6 +296,7 @@ export function LiveView({ gig, songs, songIds, queue, myRole, userId }: LiveVie
           photos={activePhotos}
           songs={storeSongs}
           onSongSelect={handleSongSelect}
+          onSavePhotoRotation={isAdmin ? handleSavePhotoRotation : undefined}
         />
 
         {/* Members Panel */}
@@ -292,7 +310,11 @@ export function LiveView({ gig, songs, songIds, queue, myRole, userId }: LiveVie
       {/* Bottom Controls */}
       <footer className="shrink-0 border-t border-border bg-surface">
         {isAdmin ? (
-          <AdminControls songIds={storeSongIds} onSend={send} />
+          <AdminControls
+            songIds={storeSongIds}
+            onSend={send}
+            onSavePhotoRotation={handleSavePhotoRotation}
+          />
         ) : (
           <MusicianControls />
         )}

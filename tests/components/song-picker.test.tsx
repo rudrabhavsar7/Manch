@@ -137,4 +137,74 @@ describe('SongPicker', () => {
       expect(screen.queryByText('Add Song to Setlist')).not.toBeInTheDocument();
     });
   });
+
+  it('shows only 20 songs per page and advances with compact pagination controls', async () => {
+    const user = userEvent.setup();
+    const manySongs = Array.from({ length: 23 }, (_, index) => ({
+      ...sampleSongs[0],
+      id: `song-${index + 1}`,
+      title: `Song ${index + 1}`,
+    }));
+    mockOrder.mockResolvedValue({ data: manySongs });
+    render(<SongPicker onSelect={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /add song/i }));
+
+    expect(await screen.findByText('Song 1')).toBeInTheDocument();
+    expect(screen.getByText('Song 20')).toBeInTheDocument();
+    expect(screen.queryByText('Song 21')).not.toBeInTheDocument();
+    expect(screen.getByText('1–20 of 23')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.queryByText('Song 1')).not.toBeInTheDocument();
+    expect(screen.getByText('Song 21')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Song pagination' })).toHaveTextContent('21–23 of 23');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+  it('resets to first page when search changes and hides pagination for 20 or fewer results', async () => {
+    const user = userEvent.setup();
+    const manySongs = Array.from({ length: 23 }, (_, index) => ({
+      ...sampleSongs[0],
+      id: `song-${index + 1}`,
+      title: `Song ${index + 1}`,
+      artist: index === 0 ? 'Target Artist' : 'Other Artist',
+    }));
+    mockOrder.mockResolvedValue({ data: manySongs });
+    render(<SongPicker onSelect={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /add song/i }));
+    await screen.findByText('Song 1');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByLabelText('Search songs'), 'Target');
+
+    expect(screen.getByText('Song 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/of 23/)).not.toBeInTheDocument();
+  });
+
+  it('clamps current page when exclusions shrink the result set', async () => {
+    const user = userEvent.setup();
+    const manySongs = Array.from({ length: 23 }, (_, index) => ({
+      ...sampleSongs[0],
+      id: `song-${index + 1}`,
+      title: `Song ${index + 1}`,
+    }));
+    mockOrder.mockResolvedValue({ data: manySongs });
+    const { rerender } = render(<SongPicker onSelect={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /add song/i }));
+    await screen.findByText('Song 1');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    rerender(<SongPicker excludeSongIds={manySongs.slice(0, 5).map((song) => song.id)} onSelect={vi.fn()} />);
+
+    await screen.findByText('Song 18');
+    expect(screen.getByText('Song 23')).toBeInTheDocument();
+    expect(screen.getByText('Song 18')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  });
 });

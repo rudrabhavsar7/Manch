@@ -1,7 +1,9 @@
 'use client';
 
-import { ZoomIn, ZoomOut, Scan, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { ZoomIn, ZoomOut, Scan, ChevronLeft, ChevronRight, RotateCw, Save } from 'lucide-react';
 import { useUIStore } from '@/stores/ui-store';
+import type { PhotoRotation } from '@/stores/ui-store';
 import { Button } from '@/components/ui/button';
 import { FontSizeControl } from './font-size-control';
 
@@ -9,7 +11,12 @@ const PHOTO_MIN_SCALE = 1;
 const PHOTO_MAX_SCALE = 8;
 const BUTTON_STEP = 1.25;
 
-export function FooterCenterControls({ className = '' }: { className?: string }) {
+interface FooterCenterControlsProps {
+  className?: string;
+  onSaveRotation?: (photoId: string, rotation: PhotoRotation) => Promise<void> | void;
+}
+
+export function FooterCenterControls({ className = '', onSaveRotation }: FooterCenterControlsProps) {
   const isViewingPhoto = useUIStore((s) => s.isViewingPhoto);
   const photoScale = useUIStore((s) => s.photoScale);
   const photoIndex = useUIStore((s) => s.photoIndex);
@@ -17,6 +24,12 @@ export function FooterCenterControls({ className = '' }: { className?: string })
   const setPhotoScale = useUIStore((s) => s.setPhotoScale);
   const resetPhotoScale = useUIStore((s) => s.resetPhotoScale);
   const setPhotoIndex = useUIStore((s) => s.setPhotoIndex);
+  const photoId = useUIStore((s) => s.photoId);
+  const photoRotation = useUIStore((s) => s.photoRotation);
+  const savedPhotoRotations = useUIStore((s) => s.savedPhotoRotations);
+  const rotatePhoto = useUIStore((s) => s.rotatePhoto);
+  const markPhotoRotationSaved = useUIStore((s) => s.markPhotoRotationSaved);
+  const [savingRotation, setSavingRotation] = useState(false);
 
   if (!isViewingPhoto) {
     return (
@@ -73,6 +86,48 @@ export function FooterCenterControls({ className = '' }: { className?: string })
         <Scan className="h-4 w-4 short:h-3.5 short:w-3.5 sm:mr-1" />
         <span className="hidden sm:inline">Fit</span>
       </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label="Rotate photo clockwise"
+        data-testid="photo-rotate"
+        className="text-textPrimary h-8 w-8 short:h-7 short:w-7"
+        onClick={() => {
+          resetPhotoScale();
+          rotatePhoto();
+        }}
+      >
+        <RotateCw className="h-4 w-4 short:h-3.5 short:w-3.5" />
+      </Button>
+      {onSaveRotation && (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label="Save rotation"
+          data-testid="photo-save-rotation"
+          disabled={
+            !photoId ||
+            savingRotation ||
+            photoRotation === (savedPhotoRotations[photoId] ?? 0)
+          }
+          className="text-textPrimary h-8 px-2 short:h-7 short:px-1.5 short:text-xs"
+          onClick={async () => {
+            if (!photoId) return;
+            setSavingRotation(true);
+            try {
+              await onSaveRotation(photoId, photoRotation);
+              markPhotoRotationSaved(photoId, photoRotation);
+            } catch (error) {
+              console.error('Failed to save photo rotation:', error);
+            } finally {
+              setSavingRotation(false);
+            }
+          }}
+        >
+          <Save className="h-4 w-4 short:h-3.5 short:w-3.5 sm:mr-1" />
+          <span className="hidden sm:inline">Save</span>
+        </Button>
+      )}
 
       {photoCount > 1 && (
         <>

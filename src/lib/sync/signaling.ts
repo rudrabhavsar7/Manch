@@ -13,7 +13,9 @@ export class WebRTCSignaling {
 
   async connect(gigId: string, userId: string): Promise<void> {
     const supabase = createClient();
-    this.channel = supabase.channel(`gig-signaling-${gigId}`);
+    this.channel = supabase.channel(`gig-signaling-${gigId}`, {
+      config: { private: true, broadcast: { ack: true } },
+    });
     
     this.channel.on('broadcast', { event: 'signal' }, (payload) => {
       const msg = payload.payload as SignalMessage;
@@ -43,11 +45,11 @@ export class WebRTCSignaling {
 
   send(message: SignalMessage): void {
     if (!this.channel) return;
-    this.channel.send({
+    void this.channel.send({
       type: 'broadcast',
       event: 'signal',
       payload: message,
-    });
+    }).catch(error => console.warn('WebRTC signaling send failed', error));
   }
 
   onSignal(handler: (msg: SignalMessage) => void): void {

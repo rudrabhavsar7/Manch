@@ -4,8 +4,8 @@ import { ImmersivePhotoViewer } from '@/components/photos/immersive-photo-viewer
 import { useUIStore } from '@/stores/ui-store';
 
 const photos = [
-  { id: 'p1', url: 'https://example.com/1.jpg' },
-  { id: 'p2', url: 'https://example.com/2.jpg' },
+  { id: 'p1', url: 'https://example.com/1.jpg', rotation: 90 as const },
+  { id: 'p2', url: 'https://example.com/2.jpg', rotation: 270 as const },
 ];
 
 const songNav = (
@@ -19,6 +19,9 @@ const songNav = (
 const sheetExtra = <div data-testid="sheet-extra">extras</div>;
 
 describe('ImmersivePhotoViewer', () => {
+  beforeEach(() => {
+    useUIStore.setState(useUIStore.getInitialState());
+  });
   afterEach(() => cleanup());
 
   describe('immersive idle chrome', () => {
@@ -67,9 +70,55 @@ describe('ImmersivePhotoViewer', () => {
       expect(screen.getByTestId('photo-zoom-out')).toBeInTheDocument();
       expect(screen.getByTestId('photo-zoom-level')).toHaveTextContent('100%');
       expect(screen.getByTestId('photo-zoom-reset')).toBeInTheDocument();
+      expect(screen.getByTestId('photo-rotate')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('photo-sheet-close'));
       expect(screen.queryByTestId('photo-zoom-in')).not.toBeInTheDocument();
+    });
+
+    it('rotates photo from immersive controls and resets zoom', () => {
+      render(<ImmersivePhotoViewer photos={photos} immersive />);
+      fireEvent.click(screen.getByTestId('photo-controls'));
+      fireEvent.click(screen.getByTestId('photo-zoom-in'));
+
+      fireEvent.click(screen.getByTestId('photo-rotate'));
+
+      expect(screen.getByAltText('Song photo').style.transform).toContain('rotate(180deg)');
+      expect(useUIStore.getState().photoScale).toBe(1);
+    });
+
+    it('swaps image fit constraints for quarter-turn rotations', () => {
+      render(<ImmersivePhotoViewer photos={photos} immersive={false} />);
+      const image = screen.getByAltText('Song photo');
+
+      expect(image.style.maxWidth).toBe('100cqh');
+      expect(image.style.maxHeight).toBe('100cqw');
+    });
+
+    it('lets admins save the current rotation from immersive controls', async () => {
+      const onSaveRotation = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ImmersivePhotoViewer
+          photos={photos}
+          immersive
+          onSaveRotation={onSaveRotation}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('photo-controls'));
+      fireEvent.click(screen.getByTestId('photo-rotate'));
+      fireEvent.click(screen.getByTestId('photo-save-rotation'));
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(onSaveRotation).toHaveBeenCalledWith('p1', 180);
+    });
+
+    it('hides save rotation from musicians', () => {
+      render(<ImmersivePhotoViewer photos={photos} immersive />);
+      fireEvent.click(screen.getByTestId('photo-controls'));
+
+      expect(screen.queryByTestId('photo-save-rotation')).not.toBeInTheDocument();
     });
 
     it('swiping up on the photo opens the sheet', () => {
@@ -312,6 +361,16 @@ describe('ImmersivePhotoViewer', () => {
 
       fireEvent.click(screen.getByTestId('photo-prev'));
       expect(screen.getByTestId('photo-counter')).toHaveTextContent('1/2');
+    });
+
+    it('applies each photo saved rotation when navigating', () => {
+      render(<ImmersivePhotoViewer photos={photos} immersive={false} />);
+      expect(screen.getByAltText('Song photo').style.transform).toContain('rotate(90deg)');
+
+      fireEvent.click(screen.getByTestId('photo-next'));
+
+      expect(screen.getByAltText('Song photo').style.transform).toContain('rotate(270deg)');
+      expect(useUIStore.getState().photoId).toBe('p2');
     });
 
     it('swiping horizontally changes photo', () => {

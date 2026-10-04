@@ -1,5 +1,5 @@
 import { createClient } from '../supabase/client';
-import { SyncMessage, ConnectionStatus, TransportProvider } from './message-types';
+import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { RealtimeChannel } from '@supabase/supabase-js';
 
 export class SupabaseRealtimeProvider implements TransportProvider {
@@ -9,7 +9,9 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   private userId: string | null = null;
   private isHost: boolean = false;
   
-  private channel: RealtimeChannel | null = null;
+  private controlChannel: RealtimeChannel | null = null;
+  private memberChannel: RealtimeChannel | null = null;
+  private subscribedKinds = new Set<'control' | 'member'>();
   
   private onMessageHandler: ((msg: SyncMessage) => void) | null = null;
   private onStatusChangeHandler: ((status: ConnectionStatus) => void) | null = null;
@@ -31,54 +33,56 @@ export class SupabaseRealtimeProvider implements TransportProvider {
     
     this.setStatus('connecting');
     
-    const supabase = createClient();
-    this.channel = supabase.channel(`gig-sync-${gigId}`);
-    
-    this.channel.on('broadcast', { event: 'sync' }, (payload) => {
-      const msg = payload.payload as SyncMessage;
-      if (this.onMessageHandler) {
-        if (msg.type === 'PING') {
-           this.send({ type: 'PONG', from: this.userId!, timestamp: Date.now() });
-        }
-        this.onMessageHandler(msg);
+    try {
+      const supabase = createClient();
+      const config = { private: true, broadcast: { ack: true } } as const;
+      const controlChannel = supabase.channel(`gig-control-${gigId}`, { config });
+      const memberChannel = supabase.channel(`gig-sync-${gigId}`, { config });
+      this.controlChannel = controlChannel;
+      this.memberChannel = memberChannel;
+      this.subscribedKinds.clear();
+      this.setupChannel(controlChannel, 'control');
+      this.setupChannel(memberChannel, 'member');
+
+      await Promise.all([
+        this.subscribeChannel(controlChannel, 'control'),
+        this.subscribeChannel(memberChannel, 'member'),
+      ]);
+      if (this.controlChannel !== controlChannel || this.memberChannel !== memberChannel) {
+        throw new Error('Supabase realtime connection superseded');
       }
-    });
-    
-    return new Promise((resolve, reject) => {
-      this.channel!.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          this.setStatus('connected');
-          this.startHeartbeat();
-          resolve();
-        } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
-          this.setStatus('disconnected');
-          this.stopHeartbeat();
-          reject(new Error(`Supabase realtime error: ${status}`));
-        }
-      });
-    });
+    } catch (error) {
+      this.stopHeartbeat();
+      this.setStatus('disconnected');
+      throw error;
+    }
   }
 
   disconnect(): void {
     this.stopHeartbeat();
-    if (this.channel) {
-      this.channel.unsubscribe();
-      this.channel = null;
-    }
+    const channels = new Set([this.controlChannel, this.memberChannel]);
+    this.controlChannel = null;
+    this.memberChannel = null;
+    this.subscribedKinds.clear();
+    channels.forEach(channel => channel?.unsubscribe());
     
     this.setStatus('disconnected');
     this.gigId = null;
     this.userId = null;
   }
 
-  send(message: SyncMessage): void {
-    if (!this.channel || this.status !== 'connected') return;
-    
-    this.channel.send({
+  async send(message: SyncMessage): Promise<void> {
+    const channel = isAuthorityMessage(message) ? this.controlChannel : this.memberChannel;
+    if (!channel || this.status !== 'connected') return;
+
+    const status = await channel.send({
       type: 'broadcast',
       event: 'sync',
       payload: message,
     });
+    if (status !== 'ok') {
+      throw new Error(`Supabase sync send failed: ${status}`);
+    }
   }
 
   onMessage(handler: (message: SyncMessage) => void): void {
@@ -88,12 +92,62 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   onStatusChange(handler: (status: ConnectionStatus) => void): void {
     this.onStatusChangeHandler = handler;
   }
+
+  private setupChannel(channel: RealtimeChannel, kind: 'control' | 'member') {
+    channel.on('broadcast', { event: 'sync' }, (payload) => {
+      if (this.controlChannel !== channel && this.memberChannel !== channel) return;
+      if (this.status !== 'connected') return;
+      const msg = payload.payload as SyncMessage;
+      if (!this.onMessageHandler) return;
+      if (kind === 'member' && isAuthorityMessage(msg)) {
+        console.warn('Ignored authority event on Supabase member channel');
+        return;
+      }
+      if (kind === 'control' && !isAuthorityMessage(msg)) {
+        console.warn('Ignored member event on Supabase control channel');
+        return;
+      }
+      if (msg.type === 'PING') {
+        void this.send({ type: 'PONG', from: this.userId!, timestamp: Date.now() })
+          .catch(error => console.warn('Supabase pong failed', error));
+      }
+      this.onMessageHandler(msg);
+    });
+  }
+
+  private subscribeChannel(
+    channel: RealtimeChannel,
+    kind: 'control' | 'member',
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      channel.subscribe((status) => {
+        const isCurrent = kind === 'control'
+          ? this.controlChannel === channel
+          : this.memberChannel === channel;
+        if (!isCurrent) return;
+        if (status === 'SUBSCRIBED') {
+          this.subscribedKinds.add(kind);
+          if (this.subscribedKinds.size === 2) {
+            this.setStatus('connected');
+            this.startHeartbeat();
+          }
+          resolve();
+        } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          this.subscribedKinds.delete(kind);
+          this.setStatus('disconnected');
+          this.stopHeartbeat();
+          reject(new Error(`Supabase realtime error: ${status}`));
+        }
+      });
+    });
+  }
   
   private startHeartbeat() {
     this.stopHeartbeat();
     this.pingInterval = setInterval(() => {
       if (this.userId) {
-        this.send({ type: 'PING', from: this.userId, timestamp: Date.now() });
+        void this.send({ type: 'PING', from: this.userId, timestamp: Date.now() })
+          .catch(error => console.warn('Supabase heartbeat failed', error));
       }
     }, 5000);
   }

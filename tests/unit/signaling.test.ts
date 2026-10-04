@@ -28,7 +28,9 @@ describe('WebRTCSignaling', () => {
   it('connects to supabase channel', async () => {
     const signaling = new WebRTCSignaling();
     await signaling.connect('gig-1', 'user-1');
-    expect(mockSupabase.channel).toHaveBeenCalledWith('gig-signaling-gig-1');
+    expect(mockSupabase.channel).toHaveBeenCalledWith('gig-signaling-gig-1', {
+      config: { private: true, broadcast: { ack: true } },
+    });
     expect(mockChannel.subscribe).toHaveBeenCalled();
   });
 

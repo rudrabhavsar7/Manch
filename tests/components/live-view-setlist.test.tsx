@@ -5,13 +5,18 @@ import { LiveView } from '@/components/live/live-view';
 import { useGigStore } from '@/stores/gig-store';
 import type { Tables } from '@/types/database';
 
-const { pushMock, sendMock, cacheGigStateMock, dbState } = vi.hoisted(() => ({
+const { pushMock, sendMock, rpcMock, cacheGigStateMock, dbState, capturedProps } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   sendMock: vi.fn(),
+  rpcMock: vi.fn().mockResolvedValue({ error: null }),
   cacheGigStateMock: vi.fn().mockResolvedValue(undefined),
   dbState: {
     responses: {} as Record<string, unknown>,
     calls: [] as { table: string; method: string; args: unknown[] }[],
+  },
+  capturedProps: {
+    admin: null as null | Record<string, any>,
+    song: null as null | Record<string, any>,
   },
 }));
 
@@ -22,6 +27,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/hooks/use-supabase', () => ({
   useSupabase: () => ({
+    rpc: rpcMock,
     from: (table: string) => {
       const builder: Record<string, unknown> = {};
       for (const method of ['select', 'update', 'insert', 'delete', 'eq', 'order', 'in', 'single']) {
@@ -57,10 +63,16 @@ vi.mock('@/lib/offline/cache-manager', () => ({
 }));
 
 vi.mock('@/components/live/song-display', () => ({
-  SongDisplay: () => <div data-testid="mock-song-display" />,
+  SongDisplay: (props: Record<string, any>) => {
+    capturedProps.song = props;
+    return <div data-testid="mock-song-display" />;
+  },
 }));
 vi.mock('@/components/live/admin-controls', () => ({
-  AdminControls: () => <div data-testid="mock-admin-controls" />,
+  AdminControls: (props: Record<string, any>) => {
+    capturedProps.admin = props;
+    return <div data-testid="mock-admin-controls" />;
+  },
 }));
 vi.mock('@/components/live/musician-controls', () => ({
   MusicianControls: () => <div data-testid="mock-musician-controls" />,
@@ -123,6 +135,8 @@ describe('LiveView setlist queue', () => {
     useGigStore.setState(useGigStore.getInitialState());
     dbState.responses = {};
     dbState.calls = [];
+    capturedProps.admin = null;
+    capturedProps.song = null;
   });
 
   it('switches active setlist: updates gig, store, broadcasts and caches', async () => {
@@ -233,5 +247,31 @@ describe('LiveView setlist queue', () => {
     renderLive('musician');
     expect(screen.queryByTestId('queue-tabs')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('active-setlist-name')[0]).toHaveTextContent('Opening');
+  });
+
+  it('persists and broadcasts a saved photo rotation for admins', async () => {
+    renderLive('co-admin');
+
+    await waitFor(() => expect(capturedProps.admin?.onSavePhotoRotation).toBeTypeOf('function'));
+    await capturedProps.admin!.onSavePhotoRotation('photo-1', 90);
+
+    expect(rpcMock).toHaveBeenCalledWith('save_song_photo_rotation', {
+      p_gig_id: 'gig-1',
+      p_photo_id: 'photo-1',
+      p_rotation_degrees: 90,
+    });
+    expect(sendMock).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'PHOTO_ROTATION_SAVED',
+      photoId: 'photo-1',
+      rotation: 90,
+    }));
+    expect(capturedProps.song?.onSavePhotoRotation).toBeTypeOf('function');
+  });
+
+  it('does not give musicians a photo rotation save action', async () => {
+    renderLive('musician');
+
+    await waitFor(() => expect(capturedProps.song).not.toBeNull());
+    expect(capturedProps.song?.onSavePhotoRotation).toBeUndefined();
   });
 });
