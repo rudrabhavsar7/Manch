@@ -91,8 +91,25 @@ describe('ImmersivePhotoViewer', () => {
       render(<ImmersivePhotoViewer photos={photos} immersive={false} />);
       const image = screen.getByAltText('Song photo');
 
+      expect(image.style.width).toBe('100cqh');
+      expect(image.style.height).toBe('100cqw');
       expect(image.style.maxWidth).toBe('100cqh');
       expect(image.style.maxHeight).toBe('100cqw');
+    });
+
+    it('expands an unrotated photo to the available viewer space at fitted scale', () => {
+      render(
+        <ImmersivePhotoViewer
+          photos={[{ id: 'fit-photo', url: 'https://example.com/fit.jpg', rotation: 0 }]}
+          immersive={false}
+        />,
+      );
+
+      const image = screen.getByAltText('Song photo');
+      expect(image.style.width).toBe('100%');
+      expect(image.style.height).toBe('100%');
+      expect(image).toHaveClass('object-contain');
+      expect(image.style.transform).toContain('scale(1)');
     });
 
     it('lets admins save the current rotation from immersive controls', async () => {
@@ -282,6 +299,138 @@ describe('ImmersivePhotoViewer', () => {
         viewer.dispatchEvent(gestureEnd);
       });
       expect(gestureEnd.defaultPrevented).toBe(true);
+    });
+
+    it('arrow keys pan the zoomed viewport toward each photo edge', () => {
+      render(
+        <ImmersivePhotoViewer
+          photos={[{ id: 'keyboard-photo', url: 'https://example.com/keyboard.jpg', rotation: 0 }]}
+          immersive={false}
+        />,
+      );
+      const viewer = screen.getByTestId('photo-viewer');
+      const image = screen.getByAltText('Song photo');
+      Object.defineProperties(viewer, {
+        clientWidth: { value: 800, configurable: true },
+        clientHeight: { value: 600, configurable: true },
+      });
+      Object.defineProperties(image, {
+        naturalWidth: { value: 800, configurable: true },
+        naturalHeight: { value: 600, configurable: true },
+      });
+
+      fireEvent.click(screen.getByTestId('photo-zoom-in'));
+
+      const right = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => window.dispatchEvent(right));
+      expect(right.defaultPrevented).toBe(true);
+      expect(image.style.transform).toContain('translate(-80px, 0px)');
+
+      fireEvent.keyDown(window, { key: 'ArrowDown' });
+      expect(image.style.transform).toContain('translate(-80px, -75px)');
+
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(image.style.transform).toContain('translate(0px, -75px)');
+
+      fireEvent.keyDown(window, { key: 'ArrowUp' });
+      expect(image.style.transform).toContain('translate(0px, 0px)');
+    });
+
+    it('clamps repeated arrow-key panning to the rendered photo edges', () => {
+      render(
+        <ImmersivePhotoViewer
+          photos={[{ id: 'bounded-photo', url: 'https://example.com/bounded.jpg', rotation: 0 }]}
+          immersive={false}
+        />,
+      );
+      const viewer = screen.getByTestId('photo-viewer');
+      const image = screen.getByAltText('Song photo');
+      Object.defineProperties(viewer, {
+        clientWidth: { value: 800, configurable: true },
+        clientHeight: { value: 600, configurable: true },
+      });
+      Object.defineProperties(image, {
+        naturalWidth: { value: 800, configurable: true },
+        naturalHeight: { value: 600, configurable: true },
+      });
+      fireEvent.click(screen.getByTestId('photo-zoom-in'));
+
+      for (let index = 0; index < 5; index += 1) {
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+      }
+
+      expect(image.style.transform).toContain('translate(-100px, -75px)');
+    });
+
+    it('arrow keys do not pan at fitted scale or while typing', () => {
+      render(
+        <>
+          <input aria-label="Photo note" />
+          <ImmersivePhotoViewer photos={photos} immersive={false} />
+        </>,
+      );
+      const viewer = screen.getByTestId('photo-viewer');
+      const image = screen.getByAltText('Song photo');
+      Object.defineProperties(viewer, {
+        clientWidth: { value: 800, configurable: true },
+        clientHeight: { value: 600, configurable: true },
+      });
+      Object.defineProperties(image, {
+        naturalWidth: { value: 800, configurable: true },
+        naturalHeight: { value: 600, configurable: true },
+      });
+
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(image.style.transform).toContain('translate(0px, 0px)');
+
+      fireEvent.click(screen.getByTestId('photo-zoom-in'));
+      const input = screen.getByRole('textbox', { name: 'Photo note' });
+      input.focus();
+      const inputArrow = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => input.dispatchEvent(inputArrow));
+      expect(inputArrow.defaultPrevented).toBe(false);
+      expect(image.style.transform).toContain('translate(0px, 0px)');
+    });
+
+    it('leaves arrow keys available to focused interactive controls', () => {
+      render(
+        <>
+          <button type="button">Other action</button>
+          <ImmersivePhotoViewer photos={photos} immersive={false} />
+        </>,
+      );
+      const viewer = screen.getByTestId('photo-viewer');
+      const image = screen.getByAltText('Song photo');
+      Object.defineProperties(viewer, {
+        clientWidth: { value: 800, configurable: true },
+        clientHeight: { value: 600, configurable: true },
+      });
+      Object.defineProperties(image, {
+        naturalWidth: { value: 800, configurable: true },
+        naturalHeight: { value: 600, configurable: true },
+      });
+      fireEvent.click(screen.getByTestId('photo-zoom-in'));
+
+      const button = screen.getByRole('button', { name: 'Other action' });
+      button.focus();
+      const buttonArrow = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => button.dispatchEvent(buttonArrow));
+
+      expect(buttonArrow.defaultPrevented).toBe(false);
+      expect(image.style.transform).toContain('translate(0px, 0px)');
     });
   });
 

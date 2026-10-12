@@ -40,6 +40,7 @@ const PINCH_BASE_SCALE = 2.5;
 const DOUBLE_TAP_MS = 300;
 const AUTO_HIDE_MS = 1000;
 const SWIPE_THRESHOLD = 60;
+const KEYBOARD_PAN_STEP = 80;
 
 const clampScale = (value: number) =>
   Math.min(PHOTO_MAX_SCALE, Math.max(PHOTO_MIN_SCALE, value));
@@ -123,6 +124,7 @@ export function ImmersivePhotoViewer({
   }, [storeIndex, photos.length, onIndexChange]);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const dragRef = useRef<{ pointerId: number; lastX: number; lastY: number } | null>(null);
   const pinchRef = useRef<{ dist: number; scale: number } | null>(null);
   const pinchedRef = useRef(false);
@@ -204,6 +206,63 @@ export function ImmersivePhotoViewer({
   useEffect(() => {
     scaleRef.current = scale;
   }, [scale]);
+
+  useEffect(() => {
+    if (scale <= PHOTO_MIN_SCALE) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element
+        && target.closest(
+          'input, textarea, select, button, a[href], [role="button"], [role="dialog"], [role="menu"], [role="listbox"], [contenteditable]:not([contenteditable="false"])',
+        )
+      ) return;
+
+      const movement = {
+        ArrowLeft: { x: KEYBOARD_PAN_STEP, y: 0 },
+        ArrowRight: { x: -KEYBOARD_PAN_STEP, y: 0 },
+        ArrowUp: { x: 0, y: KEYBOARD_PAN_STEP },
+        ArrowDown: { x: 0, y: -KEYBOARD_PAN_STEP },
+      }[event.key];
+
+      if (!movement) return;
+      event.preventDefault();
+
+      const container = containerRef.current;
+      const image = imageRef.current;
+      if (!container || !image || image.naturalWidth === 0 || image.naturalHeight === 0) return;
+
+      const quarterTurn = photoRotation % 180 !== 0;
+      const photoWidth = quarterTurn ? image.naturalHeight : image.naturalWidth;
+      const photoHeight = quarterTurn ? image.naturalWidth : image.naturalHeight;
+      const fitScale = Math.min(
+        container.clientWidth / photoWidth,
+        container.clientHeight / photoHeight,
+      );
+      const maxX = Math.max(0, (photoWidth * fitScale * scale - container.clientWidth) / 2);
+      const maxY = Math.max(0, (photoHeight * fitScale * scale - container.clientHeight) / 2);
+
+      setOffset((current) => {
+        const nextX = current.x + movement.x;
+        const nextY = current.y + movement.y;
+        const crossesXCenter = movement.x !== 0
+          && current.x !== 0
+          && Math.sign(nextX) !== Math.sign(current.x);
+        const crossesYCenter = movement.y !== 0
+          && current.y !== 0
+          && Math.sign(nextY) !== Math.sign(current.y);
+
+        return {
+          x: crossesXCenter ? 0 : Math.min(maxX, Math.max(-maxX, nextX)),
+          y: crossesYCenter ? 0 : Math.min(maxY, Math.max(-maxY, nextY)),
+        };
+      });
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [photoRotation, scale]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -502,12 +561,15 @@ export function ImmersivePhotoViewer({
       onClick={handleClick}
     >
       <img
+        ref={imageRef}
         src={photos[safeIndex]?.url}
         alt="Song photo"
         className="max-w-full max-h-full object-contain select-none"
         style={{
           transform: `translate(${offset.x}px, ${offset.y}px) rotate(${photoRotation}deg) scale(${scale})`,
           cursor: scale > PHOTO_MIN_SCALE ? 'grab' : 'default',
+          width: photoRotation % 180 === 0 ? '100%' : '100cqh',
+          height: photoRotation % 180 === 0 ? '100%' : '100cqw',
           maxWidth: photoRotation % 180 === 0 ? '100%' : '100cqh',
           maxHeight: photoRotation % 180 === 0 ? '100%' : '100cqw',
         }}
