@@ -17,8 +17,6 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   private onStatusChangeHandler: ((status: ConnectionStatus) => void) | null = null;
   public status: ConnectionStatus = 'disconnected';
   
-  private pingInterval: ReturnType<typeof setInterval> | null = null;
-
   private setStatus(status: ConnectionStatus) {
     if (this.status !== status) {
       this.status = status;
@@ -52,14 +50,12 @@ export class SupabaseRealtimeProvider implements TransportProvider {
         throw new Error('Supabase realtime connection superseded');
       }
     } catch (error) {
-      this.stopHeartbeat();
       this.setStatus('disconnected');
       throw error;
     }
   }
 
   disconnect(): void {
-    this.stopHeartbeat();
     const channels = new Set([this.controlChannel, this.memberChannel]);
     this.controlChannel = null;
     this.memberChannel = null;
@@ -107,10 +103,6 @@ export class SupabaseRealtimeProvider implements TransportProvider {
         console.warn('Ignored member event on Supabase control channel');
         return;
       }
-      if (msg.type === 'PING') {
-        void this.send({ type: 'PONG', from: this.userId!, timestamp: Date.now() })
-          .catch(error => console.warn('Supabase pong failed', error));
-      }
       this.onMessageHandler(msg);
     });
   }
@@ -129,33 +121,15 @@ export class SupabaseRealtimeProvider implements TransportProvider {
           this.subscribedKinds.add(kind);
           if (this.subscribedKinds.size === 2) {
             this.setStatus('connected');
-            this.startHeartbeat();
           }
           resolve();
         } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           this.subscribedKinds.delete(kind);
           this.setStatus('disconnected');
-          this.stopHeartbeat();
           reject(new Error(`Supabase realtime error: ${status}`));
         }
       });
     });
   }
   
-  private startHeartbeat() {
-    this.stopHeartbeat();
-    this.pingInterval = setInterval(() => {
-      if (this.userId) {
-        void this.send({ type: 'PING', from: this.userId, timestamp: Date.now() })
-          .catch(error => console.warn('Supabase heartbeat failed', error));
-      }
-    }, 5000);
-  }
-  
-  private stopHeartbeat() {
-    if (this.pingInterval) {
-      clearInterval(this.pingInterval);
-      this.pingInterval = null;
-    }
-  }
 }

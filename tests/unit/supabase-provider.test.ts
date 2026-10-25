@@ -169,7 +169,16 @@ describe('SupabaseRealtimeProvider', () => {
     expect(handler).toHaveBeenCalledWith({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 });
   });
 
-  it('sends pong on ping', async () => {
+  it('stays idle without broadcasting application heartbeats', async () => {
+    const provider = new SupabaseRealtimeProvider();
+
+    await provider.connect('gig-1', 'user-1', true);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(mockChannel.send).not.toHaveBeenCalled();
+  });
+
+  it('does not answer legacy ping broadcasts with pong broadcasts', async () => {
     const provider = new SupabaseRealtimeProvider();
     const handler = vi.fn();
     provider.onMessage(handler);
@@ -178,11 +187,7 @@ describe('SupabaseRealtimeProvider', () => {
     
     const onCallback = mockChannel.on.mock.calls[1][2];
     onCallback({ payload: { type: 'PING', from: 'user-2' } });
-    
-    expect(mockChannel.send).toHaveBeenCalledWith({
-      type: 'broadcast',
-      event: 'sync',
-      payload: { type: 'PONG', from: 'user-1', timestamp: expect.any(Number) }
-    });
+
+    expect(mockChannel.send).not.toHaveBeenCalled();
   });
 });
