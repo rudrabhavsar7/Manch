@@ -16,7 +16,7 @@ Start Docker Desktop first. From the feature checkout, run:
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm dlx supabase@3.5.0 start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor
+pnpm dlx supabase@3.5.0 start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,mailpit
 $env:MANCH_E2E_RESET = 'local-disposable'
 $env:DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 $env:NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321'

@@ -10,6 +10,8 @@ The P0 feature branch is `codex/production-p0`. Production `main`, existing host
 
 PRs into `main` additionally require `staging-acceptance`: the source must be staging, match the merge candidate's source tree, and have a successful **deploy job** for that exact staging SHA. A skipped deploy does not qualify. This gate intentionally fails while hosted staging is disabled.
 
+The disposable CI stack excludes the optional Mailpit service, avoiding an unnecessary host-port binding. Test users are explicitly confirmed; email delivery is outside this gate and requires separate staging verification.
+
 ## Staging
 
 Create a separate Supabase project with synthetic data and a separate Vercel staging project. Do not reuse production project IDs or backend credentials. Staging is a stable integration branch; feature work uses short-lived branches.
