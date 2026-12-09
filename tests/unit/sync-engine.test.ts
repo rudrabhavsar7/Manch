@@ -32,6 +32,17 @@ describe('SyncEngine', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('reports control disconnected while a LAN peer remains connected', async () => {
+    const status = vi.fn();
+    engine.onStatusChange(status);
+    await engine.connect('gig-1', 'user-1', true);
+    supabase.transition('disconnected');
+    expect(webrtc.status).toBe('connected');
+    expect(status).toHaveBeenLastCalledWith('disconnected', 'none');
+    supabase.transition('connected');
+    expect(status).toHaveBeenLastCalledWith('connected', 'supabase');
+  });
+
   it('uses Supabase immediately while WebRTC is still connecting', async () => {
     let openWebRTC!: () => void;
     webrtc.connect.mockImplementation(() => new Promise<void>(resolve => {
@@ -45,14 +56,14 @@ describe('SyncEngine', () => {
     expect(engine.activeTransport).toBe(supabase);
     openWebRTC();
     await Promise.resolve();
-    expect(engine.activeTransport).toBe(webrtc);
+    expect(engine.activeTransport).toBe(supabase);
   });
 
   it('keeps LAN available when Supabase fails', async () => {
     supabase.connect.mockRejectedValue(new Error('offline'));
     await engine.connect('gig-1', 'user-1', true);
     engine.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 });
-    expect(engine.activeTransport).toBe(webrtc);
+    expect(engine.activeTransport).toBeNull();
     expect(webrtc.send).toHaveBeenCalledOnce();
     expect(supabase.send).not.toHaveBeenCalled();
   });
@@ -73,13 +84,13 @@ describe('SyncEngine', () => {
     expect(status.mock.calls.some(([state]) => state === 'connected')).toBe(false);
   });
 
-  it('prefers open WebRTC, falls back to connected Supabase, then reports no connection', async () => {
+  it('reports authenticated cloud control availability even when LAN remains open', async () => {
     const status = vi.fn();
     engine.onStatusChange(status);
     await engine.connect('gig-1', 'user-1', true);
-    expect(engine.activeTransport).toBe(webrtc);
+    expect(engine.activeTransport).toBe(supabase);
     supabase.transition('disconnected');
-    expect(status).toHaveBeenLastCalledWith('connected', 'webrtc');
+    expect(status).toHaveBeenLastCalledWith('disconnected', 'none');
     supabase.transition('connected');
     webrtc.transition('reconnecting');
     expect(engine.activeTransport).toBe(supabase);

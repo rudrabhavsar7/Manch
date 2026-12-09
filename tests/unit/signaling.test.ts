@@ -42,7 +42,7 @@ describe('WebRTCSignaling', () => {
     await signaling.connect('gig-1', 'user-1');
     
     const onCallback = mockChannel.on.mock.calls[0][2];
-    onCallback({ payload: { type: 'OFFER', to: 'user-1', from: 'user-2' } });
+    onCallback({ payload: { type: 'OFFER', to: 'user-1', from: 'user-2', sdp: { type: 'offer', sdp: 'valid-sdp' } } });
     
     expect(handler).toHaveBeenCalled();
   });
@@ -57,6 +57,15 @@ describe('WebRTCSignaling', () => {
     const onCallback = mockChannel.on.mock.calls[0][2];
     onCallback({ payload: { type: 'OFFER', to: 'user-3', from: 'user-2' } });
     
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('drops malformed signaling before creating peer connections', async () => {
+    const signaling = new WebRTCSignaling();
+    const handler = vi.fn();
+    signaling.onSignal(handler);
+    await signaling.connect('gig-1', 'user-1');
+    mockChannel.on.mock.calls[0][2]({ payload: { type: 'OFFER', to: 'user-1', from: 'user-2' } });
     expect(handler).not.toHaveBeenCalled();
   });
 

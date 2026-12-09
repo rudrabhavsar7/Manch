@@ -1,0 +1,280 @@
+{
+  "session_date": "2026-12-09",
+  "timezone": "Asia/Calcutta",
+  "baseline_commit": "2a18452",
+  "branch": "main",
+  "scope": "Repository audit and read-only GitHub configuration; no live database or Vercel metrics audit",
+  "runtime": {
+    "node": "24.19.0",
+    "pnpm": "11.22.0",
+    "next": "15.5.25",
+    "react": "19.3.0",
+    "sharp_resolved_by_root_and_next": "0.35.5"
+  },
+  "checks": [
+    {
+      "command": "pnpm test",
+      "exit_code": 0,
+      "test_files_passed": 69,
+      "tests_passed": 515,
+      "duration_seconds": 113.99
+    },
+    {
+      "command": "pnpm build",
+      "exit_code": 0,
+      "warnings": [
+        "ESLint plugin detection",
+        "image tags",
+        "unused variables",
+        "webpack cache serialization"
+      ]
+    },
+    {
+      "command": "pnpm lint",
+      "exit_code": 0,
+      "warnings": true,
+      "deprecated_command": "next lint"
+    },
+    {
+      "command": "pnpm exec tsc --noEmit --incremental false",
+      "exit_code": 2,
+      "diagnostics": [
+        {
+          "path": "tests/components/mobile-landscape.test.tsx",
+          "line": 48,
+          "code": "TS2353",
+          "property": "updated_at"
+        },
+        {
+          "path": "tests/components/mobile-landscape.test.tsx",
+          "line": 57,
+          "code": "TS2353",
+          "property": "time_signature"
+        }
+      ]
+    },
+    {
+      "command": "pnpm audit --prod --json",
+      "exit_code": 1,
+      "counts": {
+        "info": 0,
+        "low": 0,
+        "moderate": 12,
+        "high": 7,
+        "critical": 1
+      }
+    }
+  ],
+  "github": {
+    "repository": "rudrabhavsar7/Manch",
+    "visibility": "PUBLIC",
+    "default_branch": "main",
+    "main_protection_response": "Branch not protected",
+    "repository_rulesets": 0,
+    "actions_workflows": 0,
+    "branches": [
+      "main",
+      "feat/manch-mvp"
+    ]
+  },
+  "not_run": [
+    "browser E2E",
+    "load tests",
+    "production penetration tests",
+    "live database policy/grant inspection",
+    "Vercel metrics/settings audit",
+    "clean-room install",
+    "restore drill",
+    "full secret-history scan"
+  ],
+  "critical_advisory_qualification": "GHSA-2464-fhr4-w9xw documents sharp >=0.35.5 workaround. Local root and Next.js sharp resolution meets it; deployed artifact unverified. Scanner severity is not confirmed application exploitability.",
+  "capacity_benchmark": {
+    "concurrent_gigs": 10,
+    "musicians_per_gig": 20,
+    "total_active_clients": 200,
+    "status": "user-approved provisional test target, not measured capacity",
+    "monthly_budget": "undecided"
+  },
+  "advisories": [
+    {
+      "id": 1117015,
+      "module_name": "postcss",
+      "severity": "moderate",
+      "title": "PostCSS has XSS via Unescaped </style> in its CSS Stringify Output",
+      "vulnerable_versions": "<8.5.10",
+      "patched_versions": ">=8.5.10",
+      "url": "https://github.com/advisories/GHSA-qx2v-qp2m-jg93"
+    },
+    {
+      "id": 1124252,
+      "module_name": "postcss",
+      "severity": "high",
+      "title": "PostCSS: Arbitrary file read and information disclosure via attacker-controlled sourceMappingURL in CSS comments",
+      "vulnerable_versions": "<=8.5.11",
+      "patched_versions": ">=8.5.12",
+      "url": "https://github.com/advisories/GHSA-6g55-p6wh-862q"
+    },
+    {
+      "id": 1130709,
+      "module_name": "postcss",
+      "severity": "moderate",
+      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset",
+      "vulnerable_versions": "<=8.5.22",
+      "patched_versions": ">=8.5.23",
+      "url": "https://github.com/advisories/GHSA-fxqj-rqcc-2cmp"
+    },
+    {
+      "id": 1139510,
+      "module_name": "postcss",
+      "severity": "high",
+      "title": "PostCSS: Path Traversal in Previous Source Map Auto-Loading (sourceMappingURL) leads to Arbitrary .map File Disclosure",
+      "vulnerable_versions": "<=8.5.17",
+      "patched_versions": ">=8.5.18",
+      "url": "https://github.com/advisories/GHSA-r28c-9q8g-f849"
+    },
+    {
+      "id": 1153171,
+      "module_name": "browserslist",
+      "severity": "high",
+      "title": "Browserslist: Unbounded memory growth (no cache eviction) via distinct query results, leading to eventual OOM",
+      "vulnerable_versions": "<=4.28.6",
+      "patched_versions": ">=4.28.7",
+      "url": "https://github.com/advisories/GHSA-c83g-rgw3-j3cx"
+    },
+    {
+      "id": 1153172,
+      "module_name": "browserslist",
+      "severity": "high",
+      "title": "Browserslist: Uncaught crash / prototype write via untrusted browserslist-stats.json custom stats (normalizeStats)",
+      "vulnerable_versions": "<=4.28.6",
+      "patched_versions": ">=4.28.7",
+      "url": "https://github.com/advisories/GHSA-73wf-gq98-2v4g"
+    },
+    {
+      "id": 1241209,
+      "module_name": "source-map-js",
+      "severity": "high",
+      "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets",
+      "vulnerable_versions": ">=1.0.0 <1.2.2",
+      "patched_versions": ">=1.2.2",
+      "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q"
+    },
+    {
+      "id": 1241491,
+      "module_name": "next",
+      "severity": "moderate",
+      "title": "Next.js has cache poisoning of SSG and ISR pages in self-hosted applications",
+      "vulnerable_versions": ">=15.0.0 <15.5.27",
+      "patched_versions": ">=15.5.27",
+      "url": "https://github.com/advisories/GHSA-4jqv-mc3x-m676"
+    },
+    {
+      "id": 1241494,
+      "module_name": "next",
+      "severity": "moderate",
+      "title": "Next.js has cache poisoning in SSG/ISR rendering that leads to cross-user content substitution and persistent denial of service",
+      "vulnerable_versions": ">=15.0.0 <15.5.27",
+      "patched_versions": ">=15.5.27",
+      "url": "https://github.com/advisories/GHSA-mcj8-r9mp-w47p"
+    },
+    {
+      "id": 1242817,
+      "module_name": "next",
+      "severity": "critical",
+      "title": "Next.js: Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used",
+      "vulnerable_versions": ">=10.0.0 <=15.5.27",
+      "patched_versions": ">=15.5.28",
+      "url": "https://github.com/advisories/GHSA-2464-fhr4-w9xw"
+    },
+    {
+      "id": 1242819,
+      "module_name": "next",
+      "severity": "high",
+      "title": "Next.js: Denial of Service in App Router using Server Actions",
+      "vulnerable_versions": ">=13.0.0 <=15.5.27",
+      "patched_versions": ">=15.5.28",
+      "url": "https://github.com/advisories/GHSA-p3m5-59mp-jv5r"
+    },
+    {
+      "id": 1243066,
+      "module_name": "zod",
+      "severity": "high",
+      "title": "Zod can exhaust memory while validating oversized constrained collections",
+      "vulnerable_versions": "<4.6.6",
+      "patched_versions": ">=4.6.6",
+      "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5"
+    },
+    {
+      "id": 1244623,
+      "module_name": "minimatch",
+      "severity": "moderate",
+      "title": "minimatch has potential denial of service via globparts amplification",
+      "vulnerable_versions": ">=7.0.0 <11.0.1",
+      "patched_versions": ">=11.0.1",
+      "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249"
+    },
+    {
+      "id": 1248079,
+      "module_name": "next",
+      "severity": "moderate",
+      "title": "Next.js: SVG rejection bypass in the image optimization",
+      "vulnerable_versions": ">=15.0.0 <=15.5.28",
+      "patched_versions": ">=15.5.29",
+      "url": "https://github.com/advisories/GHSA-7qx7-33qx-rqx2"
+    },
+    {
+      "id": 1248081,
+      "module_name": "next",
+      "severity": "moderate",
+      "title": "Next.js: HttpOnly cookie exposure through internal response header on Next.js Edge runtime routes",
+      "vulnerable_versions": ">=15.0.0 <=15.5.28",
+      "patched_versions": ">=15.5.29",
+      "url": "https://github.com/advisories/GHSA-f3mh-rxg3-f5g2"
+    },
+    {
+      "id": 1248082,
+      "module_name": "next",
+      "severity": "moderate",
+      "title": "Next.js: Cross-client response injection and disclosure in self-hosted Next.js applications forwarding fetched responses",
+      "vulnerable_versions": "<=15.5.28",
+      "patched_versions": ">=15.5.29",
+      "url": "https://github.com/advisories/GHSA-pc58-hwjq-p385"
+    },
+    {
+      "id": 1250742,
+      "module_name": "glob",
+      "severity": "moderate",
+      "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+      "vulnerable_versions": ">=9.0.0 <13.0.7",
+      "patched_versions": ">=13.0.7",
+      "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"
+    },
+    {
+      "id": 1250818,
+      "module_name": "glob",
+      "severity": "moderate",
+      "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+      "vulnerable_versions": ">=13.0.5 <=14.0.5",
+      "patched_versions": ">=14.0.6",
+      "url": "https://github.com/advisories/GHSA-qxr8-q827-836c"
+    },
+    {
+      "id": 1251034,
+      "module_name": "minimatch",
+      "severity": "moderate",
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "vulnerable_versions": ">=7.4.0 <=11.0.7",
+      "patched_versions": ">=11.0.8",
+      "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+    },
+    {
+      "id": 1251594,
+      "module_name": "glob",
+      "severity": "moderate",
+      "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+      "vulnerable_versions": "<=14.0.5",
+      "patched_versions": ">=14.0.6",
+      "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g"
+    }
+  ]
+}

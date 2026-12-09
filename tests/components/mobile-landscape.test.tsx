@@ -45,7 +45,7 @@ const mockGig: Tables<'gigs'> = {
   pin: '1234',
   status: 'live',
   created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
+  ended_at: null,
 };
 
 const mockSong: Tables<'songs'> = {
@@ -54,9 +54,8 @@ const mockSong: Tables<'songs'> = {
   artist: 'Stage Band',
   key: 'G',
   bpm: 120,
-  time_signature: '4/4',
   content: '[G]Lyrics on stage\n[D]Another line of chords',
-  notes: null,
+  structure: [],
   owner_id: 'user-1',
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),

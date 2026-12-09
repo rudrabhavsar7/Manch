@@ -1,0 +1,93 @@
+name: Staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-delivery
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: checks
+    if: github.ref == 'refs/heads/staging' && vars.STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
+      STAGING_SUPABASE_PROJECT_REF: ${{ vars.STAGING_SUPABASE_PROJECT_REF }}
+      PRODUCTION_SUPABASE_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.STAGING_VERCEL_PROJECT_ID }}
+      PRODUCTION_VERCEL_PROJECT_ID: ${{ vars.PRODUCTION_VERCEL_PROJECT_ID }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Reject missing or production targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD STAGING_SUPABASE_PROJECT_REF PRODUCTION_SUPABASE_PROJECT_REF VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then echo "Missing staging configuration: $name"; exit 1; fi
+          done
+          test "$STAGING_SUPABASE_PROJECT_REF" != "$PRODUCTION_SUPABASE_PROJECT_REF"
+          test "$VERCEL_PROJECT_ID" != "$PRODUCTION_VERCEL_PROJECT_ID"
+          node tooling/staging-targets.mjs
+      - name: Resolve exact staging project before migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$(git ls-remote origin refs/heads/staging | cut -f1)"
+          pnpm dlx vercel@68.9.0 pull --yes --environment=preview --git-branch=staging
+          node tooling/staging-targets.mjs .vercel/project.json
+      - name: Apply migrations to staging only
+        run: pnpm dlx supabase@3.5.0 db push --remote="$STAGING_SUPABASE_PROJECT_REF" --yes
+      - name: Build isolated staging preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const text = fs.readFileSync('.vercel/.env.preview.local','utf8');
+          const match = text.match(/^NEXT_PUBLIC_SUPABASE_URL=["']?([^"'\r\n]+)/m);
+          if (!match || new URL(match[1]).hostname !== `${process.env.STAGING_SUPABASE_PROJECT_REF}.supabase.co`) throw new Error('Staging build backend mismatch');
+          NODE
+          pnpm dlx vercel@68.9.0 build
+          test "$GITHUB_SHA" = "$(git ls-remote origin refs/heads/staging | cut -f1)"
+          pnpm dlx vercel@68.9.0 deploy --prebuilt --environment=preview --yes --json > "$RUNNER_TEMP/staging-deployment.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/staging-deployment.json','utf8'));
+          const raw = result.url || result.deployment?.url || result.result?.url;
+          if (!raw) throw new Error('Deployment URL missing');
+          const url = new URL(raw.startsWith('https://') ? raw : `https://${raw}`);
+          if (url.protocol !== 'https:' || !url.hostname.endsWith('.vercel.app')) throw new Error('Unexpected deployment URL');
+          fs.appendFileSync(process.env.GITHUB_ENV, `STAGING_DEPLOYMENT_URL=${url.href}\n`);
+          NODE
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:smoke
+      - name: Record accepted source and deployment
+        shell: bash
+        run: |
+          {
+            echo "Staging commit: $GITHUB_SHA"
+            echo "Source tree: $(git rev-parse HEAD^{tree})"
+            echo "Deployment: $STAGING_DEPLOYMENT_URL"
+            echo "Production promotion is disabled pending P0 sign-off."
+          } >> "$GITHUB_STEP_SUMMARY"

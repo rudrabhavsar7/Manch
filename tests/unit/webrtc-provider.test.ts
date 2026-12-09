@@ -156,6 +156,22 @@ describe('WebRTCProvider', () => {
     provider.disconnect();
   });
 
+  it('rejects authority received by a musician from any unauthenticated peer channel', async () => {
+    const provider = new WebRTCProvider();
+    const connecting = provider.connect('gig-1', 'client-1', false);
+    const signal = (provider as any).signaling.onSignal.mock.calls[0][0];
+    await signal({ type: 'OFFER', from: 'attacker', to: 'client-1', sdp: {} });
+    const channel = { readyState: 'open', send: vi.fn(), onopen: null as any, onmessage: null as any };
+    (provider as any).peers.get('attacker').ondatachannel({ channel });
+    channel.onopen();
+    await connecting;
+    const handler = vi.fn();
+    provider.onMessage(handler);
+    channel.onmessage({ data: JSON.stringify({ type: 'SONG_CHANGE', songId: 'forged', timestamp: 123 }) });
+    expect(handler).not.toHaveBeenCalled();
+    provider.disconnect();
+  });
+
   it('connects as host', async () => {
     const provider = new WebRTCProvider();
     const statusHandler = vi.fn();

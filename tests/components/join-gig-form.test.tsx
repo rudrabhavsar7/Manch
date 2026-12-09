@@ -47,6 +47,13 @@ vi.mock('@/lib/offline/cache-manager', () => ({
 }));
 
 const mockGetUser = vi.fn();
+const mockAdmission = vi.fn();
+const mockFetch = vi.fn(async () => {
+  const result = await mockAdmission();
+  const body = result.data?.[0] || {error_code:'unavailable'};
+  return { status: result.error ? 503 : body.error_code==='rate_limited' ? 429 : body.error_code ? 400 : 200,
+    json: async () => body };
+});
 const mockGigsSelect = vi.fn();
 const mockMembersUpsert = vi.fn();
 const mockSetlistsSelect = vi.fn();
@@ -126,6 +133,7 @@ describe('JoinGigForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     lastScanSuccessCallback = null;
+    vi.stubGlobal('fetch', mockFetch);
 
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'musician-1', email: 'musician@band.com' } },
@@ -165,6 +173,7 @@ describe('JoinGigForm', () => {
       })),
     });
 
+    mockAdmission.mockResolvedValue({ data: [{ gig_id: sampleGig.id, setlist_id: sampleGig.setlist_id, error_code: null }], error: null });
     mockMembersUpsert.mockResolvedValue({ error: null });
     mockUsersUpsert.mockResolvedValue({ error: null });
   });
@@ -202,14 +211,9 @@ describe('JoinGigForm', () => {
     await user.click(joinButton);
 
     await waitFor(() => {
-      expect(mockMembersUpsert).toHaveBeenCalledWith(
-        {
-          gig_id: 'gig-live-99',
-          user_id: 'musician-1',
-          role: 'musician',
-        },
-        { onConflict: 'gig_id,user_id' },
-      );
+      expect(mockFetch).toHaveBeenCalledWith('/api/gigs/join', expect.objectContaining({method:'POST', body:JSON.stringify({pin:'1234'})}));
+      expect(mockMembersUpsert).not.toHaveBeenCalled();
+      expect(mockGigsSelect).not.toHaveBeenCalled();
       expect(CacheManager.cacheSongs).toHaveBeenCalledWith([sampleSong]);
       expect(CacheManager.cacheSetlist).toHaveBeenCalledWith(sampleSetlist);
       expect(CacheManager.cacheGigState).toHaveBeenCalledWith(
@@ -223,16 +227,7 @@ describe('JoinGigForm', () => {
 
   it('displays error when no active gig matches the PIN', async () => {
     const user = userEvent.setup();
-    mockGigsSelect.mockImplementation(() => ({
-      eq: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          single: vi.fn().mockResolvedValue({
-            data: null,
-            error: { message: 'Row not found' },
-          }),
-        })),
-      })),
-    }));
+    mockAdmission.mockResolvedValue({ data: [{ gig_id: null, setlist_id: null, error_code: 'invalid_pin' }], error: null });
 
     render(<JoinGigForm />);
 
@@ -249,7 +244,7 @@ describe('JoinGigForm', () => {
     expect(CacheManager.cacheSongs).not.toHaveBeenCalled();
   });
 
-  it('ensures public.users profile exists before gig_members insert', async () => {
+  it('ensures public.users profile exists before authenticated join RPC', async () => {
     const user = userEvent.setup();
     render(<JoinGigForm />);
 
@@ -261,17 +256,16 @@ describe('JoinGigForm', () => {
         expect.objectContaining({ id: 'musician-1' }),
         { onConflict: 'id' },
       );
-      expect(mockMembersUpsert).toHaveBeenCalled();
+      expect(mockAdmission).toHaveBeenCalled();
     });
 
-    const usersCallOrder = mockFrom.mock.calls.findIndex(c => c[0] === 'users');
-    const membersCallOrder = mockFrom.mock.calls.findIndex(c => c[0] === 'gig_members');
-    expect(usersCallOrder).toBeLessThan(membersCallOrder);
+    expect(mockUsersUpsert.mock.invocationCallOrder[0]).toBeLessThan(mockAdmission.mock.invocationCallOrder[0]);
   });
 
   it('shows error and does not redirect when gig_members insert fails', async () => {
     const user = userEvent.setup();
-    mockMembersUpsert.mockResolvedValue({
+    mockAdmission.mockResolvedValue({
+      data: null,
       error: {
         code: '23503',
         message: 'insert or update on table "gig_members" violates foreign key constraint',
@@ -319,15 +313,12 @@ describe('JoinGigForm', () => {
     });
 
     await waitFor(() => {
-      expect(mockMembersUpsert).toHaveBeenCalledWith(
-        expect.objectContaining({ gig_id: 'gig-live-99' }),
-        { onConflict: 'gig_id,user_id' },
-      );
+      expect(mockFetch).toHaveBeenCalledWith('/api/gigs/join', expect.objectContaining({method:'POST', body:JSON.stringify({pin:'1234'})}));
       expect(mockPush).toHaveBeenCalledWith('/gigs/gig-live-99');
     });
   });
 
-  it('joins gig and pre-caches when QR code with gigId is scanned', async () => {
+  it('rejects a QR containing only a public gig ID', async () => {
     const user = userEvent.setup();
     render(<JoinGigForm />);
 
@@ -342,13 +333,8 @@ describe('JoinGigForm', () => {
       lastScanSuccessCallback?.(JSON.stringify({ gigId: 'direct-gig-789' }));
     });
 
-    await waitFor(() => {
-      expect(mockMembersUpsert).toHaveBeenCalledWith(
-        expect.objectContaining({ gig_id: 'direct-gig-789' }),
-        { onConflict: 'gig_id,user_id' },
-      );
-      expect(CacheManager.cacheSongs).toHaveBeenCalledWith([sampleSong]);
-      expect(mockPush).toHaveBeenCalledWith('/gigs/direct-gig-789');
-    });
+    expect(await screen.findByText(/QR code has no PIN/i)).toBeInTheDocument();
+    expect(mockAdmission).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

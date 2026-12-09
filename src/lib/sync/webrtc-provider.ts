@@ -1,5 +1,6 @@
 import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { WebRTCSignaling, SignalMessage } from './signaling';
+import { parseSyncMessage } from './message-validation';
 
 const ICE_SERVERS = {
   iceServers: [
@@ -221,8 +222,12 @@ export class WebRTCProvider implements TransportProvider {
     channel.onmessage = (event) => {
       if (this.onMessageHandler) {
         try {
-          const msg = JSON.parse(event.data) as SyncMessage;
-          if (this.isHost && isAuthorityMessage(msg)) {
+          if (typeof event.data !== 'string' || event.data.length > 65536) return;
+          const msg = parseSyncMessage(JSON.parse(event.data));
+          if (!msg) return;
+          // Signaling payloads do not bind a peer to host authority. Only the
+          // authenticated cloud control channel may deliver authoritative state.
+          if (isAuthorityMessage(msg)) {
             console.warn('Ignored authority event from a non-host WebRTC peer');
             return;
           }

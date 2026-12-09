@@ -46,11 +46,10 @@ export function MemberList({ gigId, isAdmin, onSend, onClose }: MemberListProps)
     if (!error && data) {
       const detailsMap: Record<string, UserDetail> = {};
       const existingMembers = useGigStore.getState().members;
-      const membersMap: Record<string, GigMember> = { ...existingMembers };
+      const membersMap: Record<string, GigMember> = {};
 
       (data as unknown as GigMemberRow[]).forEach((item) => {
-        const existingRole = existingMembers[item.user_id]?.role;
-        const role = item.role || existingRole || 'musician';
+        const role = item.role || 'musician';
         membersMap[item.user_id] = {
           id: item.user_id,
           role,
@@ -61,9 +60,7 @@ export function MemberList({ gigId, isAdmin, onSend, onClose }: MemberListProps)
         }
       });
 
-      if (Object.keys(detailsMap).length > 0) {
-        setUserDetails((prev) => ({ ...prev, ...detailsMap }));
-      }
+      setUserDetails(detailsMap);
 
       const membershipChanged =
         Object.keys(membersMap).length !== Object.keys(existingMembers).length ||
@@ -113,14 +110,6 @@ export function MemberList({ gigId, isAdmin, onSend, onClose }: MemberListProps)
     };
   }, [gigId, fetchUsers]);
 
-  // If any member in store is missing userDetails, fetch them
-  useEffect(() => {
-    const memberIds = Object.keys(members);
-    const hasMissing = memberIds.some((id) => !userDetails[id]);
-    if (hasMissing && memberIds.length > 0) {
-      fetchUsers();
-    }
-  }, [members, userDetails, fetchUsers]);
   
   return (
     <div className="flex flex-col h-full bg-surface border-l border-border w-64">

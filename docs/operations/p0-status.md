@@ -1,0 +1,35 @@
+# P0 implementation status — 2026-12-10
+
+This work belongs to `codex/production-p0`. It does not certify the existing production deployment as remediated. Production source, application configuration, database, and deployment are unchanged.
+
+## Implemented
+
+- Reproducible Node 24/pnpm toolchain; Linux CI for types, strict lint, unit tests, build, dependency policy, disposable database authorization, historical migration checks, and critical browser flows.
+- Owner-bound sharing and setlist references, immutable ownership/membership identifiers, server-assigned PINs, and server-owned rate-limited admission.
+- Validated transport messages, database-checked control publishing, rejection of peer authority, and database-derived roster roles.
+- Guarded local staging that rebuilds using verified local credentials. Hosted staging delivery is disabled until an isolated backend is available.
+- Feature-to-staging and staging-to-main workflows. Main promotion requires actual hosted staging deployment acceptance, not a skipped deployment.
+
+## Decisions and costs
+
+Local verification: 533 unit/component tests across 71 files; 30 database assertions; 19 critical Chromium tests with retries disabled; three staging-target validation tests. Typecheck, strict lint, fresh local production build, historical upgrade simulation, workflow validation, and the high/critical dependency gate pass. GitHub Actions provides separate Linux evidence on the pushed commit.
+
+1. Production delivery remains disabled during this phase. This preserves the owner's safety boundary; existing production vulnerabilities remain until a separately tested and approved rollout.
+2. Cloud is the temporary authority transport. LAN-only channels cannot control a gig; a cloud outage interrupts control changes until authenticated peer identity is implemented.
+3. The authorization patch also blocks attaching another user's private song to an owned setlist. Existing workflows that depended on that bypass require legitimate sharing first.
+4. Admission uses a verified same-origin server route and a service-role-only RPC. Future deployments require a server-only `SUPABASE_SERVICE_ROLE_KEY`; missing configuration fails admission closed.
+5. PIN assignment and activation limits are database-owned. Clients cannot select/change a PIN, and rapid repeated activations are limited.
+6. Ambiguous historical cross-owner gigs block migration for explicit review. This may delay rollout; no user data is deleted automatically. Invalid-attribution shares become unreadable.
+7. Control messages check current roles in a database RPC. Existing projects must invalidate old Realtime authorization caches during rollout; receiving revocation still follows the provider's socket/session boundary.
+8. E2E always rebuilds with verified disposable credentials. This costs build time and prevents tests from using a stale hosted browser bundle.
+9. Test workers are bounded to two on this 16 GB workstation. Local runs take longer but avoid competing with Supabase for memory.
+10. Hosted staging remains pending because the free Supabase project allowance is exhausted. No paid resource or upgrade is authorized.
+11. The feature branch is based on the remote production commit, excluding four unrelated local documentation commits. The staging bootstrap contains deployment suppression only; application changes remain reviewable in the feature PR.
+
+## Remaining release gates
+
+Provision a separate free staging backend when capacity becomes available, configure isolated server credentials, test actual staging delivery and rollback, and review historical production data read-only. Add a separately reviewed production release workflow only after these checks. The 10-gig/200-client capacity benchmark, reliability work, observability, backup/restore exercises, and remaining P1/P2 roadmap are not completed by this P0 patch. Budget remains undecided.
+
+Five moderate dependency advisories remain under a dated [triage record](dependency-triage.md). No high/critical production dependency advisory remains in the branch scan.
+
+See [release operations](releasing.md), [local staging commands](../../CONTRIBUTING.md#disposable-local-staging-powershell), and the [full roadmap](../superpowers/plans/2026-12-09-production-readiness.md).

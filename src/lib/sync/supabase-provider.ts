@@ -1,6 +1,8 @@
 import { createClient } from '../supabase/client';
 import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { parseSyncMessage } from './message-validation';
+import type { Json } from '@/types/database';
 
 export class SupabaseRealtimeProvider implements TransportProvider {
   type = 'supabase' as const;
@@ -8,6 +10,7 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   private gigId: string | null = null;
   private userId: string | null = null;
   private isHost: boolean = false;
+  private client: ReturnType<typeof createClient> | null = null;
   
   private controlChannel: RealtimeChannel | null = null;
   private memberChannel: RealtimeChannel | null = null;
@@ -33,6 +36,7 @@ export class SupabaseRealtimeProvider implements TransportProvider {
     
     try {
       const supabase = createClient();
+      this.client = supabase;
       const config = { private: true, broadcast: { ack: true } } as const;
       const controlChannel = supabase.channel(`gig-control-${gigId}`, { config });
       const memberChannel = supabase.channel(`gig-sync-${gigId}`, { config });
@@ -68,6 +72,14 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   }
 
   async send(message: SyncMessage): Promise<void> {
+    if (this.status !== 'connected' || !this.client) return;
+    if (isAuthorityMessage(message)) {
+      const { error } = await this.client.rpc('broadcast_gig_control', {
+        p_gig_id: this.gigId!, p_message: message as unknown as Json,
+      });
+      if (error) throw Object.assign(new Error('Control publish failed'), { retryable: error.code !== '42501' });
+      return;
+    }
     const channel = isAuthorityMessage(message) ? this.controlChannel : this.memberChannel;
     if (!channel || this.status !== 'connected') return;
 
@@ -93,7 +105,8 @@ export class SupabaseRealtimeProvider implements TransportProvider {
     channel.on('broadcast', { event: 'sync' }, (payload) => {
       if (this.controlChannel !== channel && this.memberChannel !== channel) return;
       if (this.status !== 'connected') return;
-      const msg = payload.payload as SyncMessage;
+      const msg = parseSyncMessage(payload.payload);
+      if (!msg) return;
       if (!this.onMessageHandler) return;
       if (kind === 'member' && isAuthorityMessage(msg)) {
         console.warn('Ignored authority event on Supabase member channel');

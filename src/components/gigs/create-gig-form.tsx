@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useSupabase } from '@/hooks/use-supabase';
-import { generateUniquePin } from '@/lib/utils/pin-generator';
 import type { Database } from '@/types/database';
 import { cn } from '@/lib/utils';
 
@@ -84,15 +83,13 @@ export function CreateGigForm() {
         throw new Error('Not authenticated');
       }
 
-      const pin = await generateUniquePin(supabase);
-
       const { data: gig, error: gigErr } = await supabase
         .from('gigs')
         .insert({
           name: name.trim(),
           admin_id: user.id,
           setlist_id: selected[0],
-          pin,
+          pin: '0000', // Ignored by the database: admission PINs are allocated server-side.
           status: 'live',
         })
         .select()

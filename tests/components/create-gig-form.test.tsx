@@ -98,7 +98,7 @@ describe('CreateGigForm', () => {
             name: 'Friday Night at Blue Frog',
             admin_id: 'user-1',
             setlist_id: 'setlist-1',
-            pin: '5678',
+            pin: '0000',
             status: 'live',
           },
           error: null,
@@ -183,13 +183,13 @@ describe('CreateGigForm', () => {
     await user.click(submitBtn);
 
     await waitFor(() => {
-      expect(generateUniquePin).toHaveBeenCalled();
+      expect(generateUniquePin).not.toHaveBeenCalled();
       expect(mockGigsInsert).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'Friday Night at Blue Frog',
           admin_id: 'user-1',
           setlist_id: 'setlist-1',
-          pin: '5678',
+          pin: '0000',
           status: 'live',
         }),
       );

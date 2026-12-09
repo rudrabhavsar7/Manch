@@ -10,6 +10,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     testTimeout: 15000,
+    // Keep browser-like test workers bounded alongside the local Supabase stack.
+    maxWorkers: 2,
   },
   resolve: {
     alias: {

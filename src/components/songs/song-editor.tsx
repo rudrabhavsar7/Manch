@@ -41,7 +41,7 @@ export function SongEditor({ song }: SongEditorProps) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
-  const [initialPhotoIds, setInitialPhotoIds] = useState<Set<string>>(new Set());
+  const [, setInitialPhotoIds] = useState<Set<string>>(new Set());
   const [removedExisting, setRemovedExisting] = useState<{ id: string; storagePath: string }[]>([]);
 
   const supabase = useSupabase();

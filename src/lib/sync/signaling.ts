@@ -1,5 +1,6 @@
 import { createClient } from '../supabase/client';
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { parseSignalMessage } from './message-validation';
 
 export type SignalMessage = 
   | { type: 'OFFER'; from: string; to: string; sdp: RTCSessionDescriptionInit }
@@ -18,7 +19,8 @@ export class WebRTCSignaling {
     });
     
     this.channel.on('broadcast', { event: 'signal' }, (payload) => {
-      const msg = payload.payload as SignalMessage;
+      const msg = parseSignalMessage(payload.payload);
+      if (!msg) return;
       if (('to' in msg && msg.to === userId) || msg.type === 'JOIN') {
         if (msg.type === 'JOIN' && msg.from === userId) return;
         this.onSignalHandler?.(msg);
