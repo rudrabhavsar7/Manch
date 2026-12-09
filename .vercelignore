@@ -52,6 +52,7 @@ scripts/*
 
 
 .env*
+!/.env.example
 
 # Agent configuration and non-runtime project material
 /.agent/
