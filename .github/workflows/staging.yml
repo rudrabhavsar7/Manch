@@ -21,7 +21,7 @@ jobs:
   deploy:
     needs: checks
     if: github.ref == 'refs/heads/staging' && vars.STAGING_DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: staging
     env:
