@@ -54,15 +54,15 @@ scripts/*
 .env*
 
 # Agent configuration and non-runtime project material
-.agent/
-.agents/
-.serena/
-.cursor/
-.vscode/
-.github/
-docs/
-tests/
-supabase/
+/.agent/
+/.agents/
+/.serena/
+/.cursor/
+/.vscode/
+/.github/
+/docs/
+/tests/
+/supabase/
 AGENTS.md
 .mcp.json
 mcp_config.json
