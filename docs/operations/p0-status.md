@@ -16,6 +16,8 @@ Local verification: 533 unit/component tests across 71 files; 30 database assert
 
 Hosted verification: ten migrations applied to new staging, security advisors reported no errors, read-only smoke passed, and browser/API checks passed private discovery denial, direct membership/forged share/privileged RPC denial, login, server PIN admission, chart access, cloud song changes, and rate limits despite forged transaction/identity inputs. Temporary staging fixtures were cleaned up. Six additional executable safety checks reject production, other backends/projects and lookalike deployment hosts before consuming credentials. Consult the Staging workflow for accepted deployment evidence on the current exact commit.
 
+Routing rollback initially reproduced chunk 404s while changing an application alias. The free staging entry now redirects to an immutable application deployment. Sixty browser loads through rollback and restore passed without client exceptions or chunk 404s; callback paths/queries were preserved. Thirteen Node infrastructure checks include target restrictions, entry routing, and both account-creation/cleanup failure regressions.
+
 1. Production delivery remains disabled during this phase. This preserves the owner's safety boundary; existing production vulnerabilities remain until a separately tested and approved rollout.
 2. Cloud is the temporary authority transport. LAN-only channels cannot control a gig; a cloud outage interrupts control changes until authenticated peer identity is implemented.
 3. The authorization patch also blocks attaching another user's private song to an owned setlist. Existing workflows that depended on that bypass require legitimate sharing first.
@@ -27,6 +29,7 @@ Hosted verification: ten migrations applied to new staging, security advisors re
 9. Test workers are bounded to two on this 16 GB workstation. Local runs take longer but avoid competing with Supabase for memory.
 10. Hosted staging initially waited for free project capacity. The owner paused an unrelated project; a new free staging backend is now provisioned. No paid resource or upgrade is authorized.
 11. The feature branch is based on the remote production commit, excluding four unrelated local documentation commits. The staging bootstrap contains deployment suppression only; application changes remain reviewable in the feature PR.
+12. Free staging uses a redirect-only stable entry and immutable application origins because paid platform version locking is unavailable. New staging URLs may require a fresh login; there is no hosting upgrade or framework-major migration. This routing decision is confined to staging.
 
 ## Remaining release gates
 

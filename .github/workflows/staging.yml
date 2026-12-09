@@ -95,7 +95,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_ENV, `STAGING_DEPLOYMENT_URL=${url.href}\n`);
           NODE
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:smoke
+      - run: pnpm test:smoke --fail-on-flaky-tests
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       - name: Hosted admission and cloud-control acceptance
@@ -104,16 +104,17 @@ jobs:
           STAGING_SUPABASE_ANON_KEY: ${{ vars.STAGING_SUPABASE_ANON_KEY }}
           STAGING_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      - name: Publish only the accepted staging alias
+      - name: Publish version-pinned staging entry
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         shell: bash
         run: |
           set -euo pipefail
           node tooling/staging-targets.mjs .vercel/project.json
           test "$VERCEL_PROJECT_ID" = prj_es3uCLPZdbVSuY2scmBC3N0euhHh
           test "$GITHUB_SHA" = "$(git ls-remote origin refs/heads/staging | cut -f1)"
-          pnpm dlx vercel@68.9.0 alias set "$STAGING_DEPLOYMENT_URL" manch-staging.vercel.app
+          pnpm staging:publish
       - name: Record accepted source and deployment
         shell: bash
         run: |

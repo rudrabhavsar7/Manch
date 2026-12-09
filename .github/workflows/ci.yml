@@ -67,7 +67,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - run: node --test tooling/staging-targets.test.mjs tooling/hosted-staging-safety.test.mjs tooling/staging-fixture-lifecycle.test.mjs
+      - run: node --test tooling/staging-targets.test.mjs tooling/hosted-staging-safety.test.mjs tooling/staging-fixture-lifecycle.test.mjs tooling/staging-entry.test.mjs
       - run: pnpm build
       - run: pnpm audit --prod --audit-level high
 

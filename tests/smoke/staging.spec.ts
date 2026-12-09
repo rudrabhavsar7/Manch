@@ -7,7 +7,8 @@ test.beforeAll(() => {
   }
 });
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context, page }) => {
+  page.on('pageerror', error => console.error('Staging client error:', error.message));
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (!secret) return;
   const origin = new URL(process.env.STAGING_DEPLOYMENT_URL!).origin;
