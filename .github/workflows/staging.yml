@@ -22,15 +22,11 @@ jobs:
     timeout-minutes: 20
     environment: staging
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
       STAGING_SUPABASE_PROJECT_REF: ${{ vars.STAGING_SUPABASE_PROJECT_REF }}
       PRODUCTION_SUPABASE_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.STAGING_VERCEL_PROJECT_ID }}
       PRODUCTION_VERCEL_PROJECT_ID: ${{ vars.PRODUCTION_VERCEL_PROJECT_ID }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -40,16 +36,29 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Reject missing or production targets
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          STAGING_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          STAGING_SUPABASE_ANON_KEY: ${{ vars.STAGING_SUPABASE_ANON_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD STAGING_SUPABASE_PROJECT_REF PRODUCTION_SUPABASE_PROJECT_REF VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_VERCEL_PROJECT_ID; do
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD STAGING_SUPABASE_PROJECT_REF PRODUCTION_SUPABASE_PROJECT_REF VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_VERCEL_PROJECT_ID VERCEL_AUTOMATION_BYPASS_SECRET STAGING_SUPABASE_SERVICE_ROLE_KEY STAGING_SUPABASE_ANON_KEY; do
             if [ -z "${!name}" ]; then echo "Missing staging configuration: $name"; exit 1; fi
           done
           test "$STAGING_SUPABASE_PROJECT_REF" != "$PRODUCTION_SUPABASE_PROJECT_REF"
           test "$VERCEL_PROJECT_ID" != "$PRODUCTION_VERCEL_PROJECT_ID"
+          test "$STAGING_SUPABASE_PROJECT_REF" = jptintgbtccevxbczfud
+          test "$PRODUCTION_SUPABASE_PROJECT_REF" = uedphvuuunnaeaopadfz
+          test "$VERCEL_PROJECT_ID" = prj_es3uCLPZdbVSuY2scmBC3N0euhHh
+          test "$PRODUCTION_VERCEL_PROJECT_ID" = prj_A9tVaQahTH4aVmwHQewlD2H4SqGz
           node tooling/staging-targets.mjs
       - name: Resolve exact staging project before migration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -57,8 +66,13 @@ jobs:
           pnpm dlx vercel@68.9.0 pull --yes --environment=preview --git-branch=staging
           node tooling/staging-targets.mjs .vercel/project.json
       - name: Apply migrations to staging only
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_SUPABASE_DB_PASSWORD }}
         run: pnpm dlx supabase@3.5.0 db push --remote="$STAGING_SUPABASE_PROJECT_REF" --yes
       - name: Build isolated staging preview
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -82,6 +96,24 @@ jobs:
           NODE
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:smoke
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Hosted admission and cloud-control acceptance
+        run: pnpm test:staging
+        env:
+          STAGING_SUPABASE_ANON_KEY: ${{ vars.STAGING_SUPABASE_ANON_KEY }}
+          STAGING_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Publish only the accepted staging alias
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tooling/staging-targets.mjs .vercel/project.json
+          test "$VERCEL_PROJECT_ID" = prj_es3uCLPZdbVSuY2scmBC3N0euhHh
+          test "$GITHUB_SHA" = "$(git ls-remote origin refs/heads/staging | cut -f1)"
+          pnpm dlx vercel@68.9.0 alias set "$STAGING_DEPLOYMENT_URL" manch-staging.vercel.app
       - name: Record accepted source and deployment
         shell: bash
         run: |

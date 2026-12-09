@@ -7,6 +7,18 @@ test.beforeAll(() => {
   }
 });
 
+test.beforeEach(async ({ context }) => {
+  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  if (!secret) return;
+  const origin = new URL(process.env.STAGING_DEPLOYMENT_URL!).origin;
+  // Never forward a deployment bypass credential to the backend or other origins.
+  await context.route(`${origin}/**`, async route => {
+    await route.continue({ headers: {
+      ...route.request().headers(), 'x-vercel-protection-bypass': secret,
+    } });
+  });
+});
+
 test('login renders without an application error', async ({ page }) => {
   const response = await page.goto('/auth/login');
   expect(response?.status()).toBe(200);
