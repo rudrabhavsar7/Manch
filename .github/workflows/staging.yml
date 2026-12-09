@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   checks:
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/ci.yml
   deploy:
     needs: checks
