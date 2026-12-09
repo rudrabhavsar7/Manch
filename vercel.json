@@ -1,3 +1,10 @@
 {
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "codex/production-p0": false,
+      "staging": false
+    }
+  }
 }
