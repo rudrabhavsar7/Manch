@@ -1,3 +1,10 @@
 allowBuilds:
   sharp: true
   unrs-resolver: true
+
+# Compatible patched resolutions for production audit findings; keep framework major unchanged.
+overrides:
+  'next>postcss': '8.5.28'
+  'browserslist@<4.28.7': '4.28.7'
+  'source-map-js@<1.2.2': '1.2.2'
+  'zod@>=4.0.0 <4.6.6': '4.6.6'

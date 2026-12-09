@@ -427,6 +427,14 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
+      join_gig: {
+        Args: { p_pin: string; p_user_id: string };
+        Returns: { gig_id: string | null; setlist_id: string | null; error_code: string | null }[];
+      };
+      broadcast_gig_control: {
+        Args: { p_gig_id: string; p_message: Json };
+        Returns: undefined;
+      };
       save_song_photo_rotation: {
         Args: {
           p_gig_id: string;

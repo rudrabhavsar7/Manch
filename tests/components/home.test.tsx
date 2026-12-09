@@ -24,7 +24,7 @@ describe('Home page component', () => {
     expect(screen.getByRole('link', { name: /get started/i })).toHaveAttribute('href', '/auth/signup');
     expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/auth/login');
     expect(screen.getByRole('link', { name: /join gig with pin/i })).toHaveAttribute('href', '/gigs/join');
-    expect(screen.getByText(/sub-100ms stage sync/i)).toBeInTheDocument();
+    expect(screen.getByText(/live stage sync/i)).toBeInTheDocument();
   });
 
   it('renders dashboard link when authenticated', () => {

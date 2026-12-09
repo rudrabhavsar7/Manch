@@ -25,16 +25,16 @@ test.describe('Two Devices Parallel Verification', () => {
 
       // Step B: Host enters the live gig
       await hostPage.goto('/gigs/30000000-0000-0000-0000-000000000001');
-      await expect(hostPage.getByText('Live at The Habitat')).toBeVisible({ timeout: 15000 });
-      await expect(hostPage.getByText('PIN: 4821')).toBeVisible();
+      await expect(hostPage.getByRole('banner').getByText('Live at The Habitat')).toBeVisible({ timeout: 15000 });
+      await expect(hostPage.getByRole('banner').getByText('PIN: 4821')).toBeVisible();
 
       // Step C: Host opens Band Members drawer
-      const hostToggleBtn = hostPage.locator('button[aria-label="Toggle band members"]');
+      const hostToggleBtn = hostPage.getByRole('button', { name: 'Toggle band members', exact: true });
       await hostToggleBtn.click();
-      await expect(hostPage.getByText('Band Members')).toBeVisible();
-      await expect(hostPage.getByText('Rohan Sharma')).toBeVisible();
+      await expect(hostPage.getByText('Band Members', { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(hostPage.getByText('Rohan Sharma', { exact: true }).filter({ visible: true })).toBeVisible();
       // Verify Priya is NOT in the list yet
-      await expect(hostPage.getByText('Priya Nair')).not.toBeVisible();
+      await expect(hostPage.getByText('Priya Nair', { exact: true }).filter({ visible: true })).not.toBeVisible();
 
       // Step D: Device 2 (Musician - Priya) logs in on the second browser in parallel
       await musicianPage.goto('/auth/login');
@@ -48,20 +48,20 @@ test.describe('Two Devices Parallel Verification', () => {
       await musicianPage.fill('#pin', '4821');
       await musicianPage.click('button:has-text("Join Gig")');
       await expect(musicianPage).toHaveURL(/\/gigs\/30000000-0000-0000-0000-000000000001/, { timeout: 20000 });
-      await expect(musicianPage.getByText('Live at The Habitat')).toBeVisible();
+      await expect(musicianPage.getByRole('banner').getByText('Live at The Habitat')).toBeVisible();
 
       // Step F: VERIFICATION ON HOST (Device 1)
       // Host page was already open with Band Members drawer open.
       // Priya Nair MUST reflect in the Band Members drawer!
-      await expect(hostPage.getByText('Priya Nair')).toBeVisible({ timeout: 15000 });
+      await expect(hostPage.getByText('Priya Nair', { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 15000 });
 
       // Step G: VERIFICATION ON MUSICIAN (Device 2)
       // Musician opens Band Members drawer on Device 2
-      const musicianToggleBtn = musicianPage.locator('button[aria-label="Toggle band members"]');
+      const musicianToggleBtn = musicianPage.getByRole('button', { name: 'Toggle band members', exact: true });
       await musicianToggleBtn.click();
-      await expect(musicianPage.getByText('Band Members')).toBeVisible();
-      await expect(musicianPage.getByText('Priya Nair')).toBeVisible();
-      await expect(musicianPage.getByText('Rohan Sharma')).toBeVisible();
+      await expect(musicianPage.getByText('Band Members', { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(musicianPage.getByText('Priya Nair', { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(musicianPage.getByText('Rohan Sharma', { exact: true }).filter({ visible: true })).toBeVisible();
 
       // Step H: Save visual proof screenshots for both devices
       await hostPage.screenshot({ path: 'test-results/host-device-members.png' });

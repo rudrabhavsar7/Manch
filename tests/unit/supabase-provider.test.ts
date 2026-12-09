@@ -21,6 +21,7 @@ describe('SupabaseRealtimeProvider', () => {
     };
     mockSupabase = {
       channel: vi.fn().mockReturnValue(mockChannel),
+      rpc: vi.fn().mockResolvedValue({error:null}),
     };
     (createClient as any).mockReturnValue(mockSupabase);
     vi.useFakeTimers();
@@ -57,7 +58,8 @@ describe('SupabaseRealtimeProvider', () => {
     await provider.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 1 });
     await provider.send({ type: 'GIG_STATE_REQUEST', from: 'user-1', timestamp: 2 });
 
-    expect(controlChannel.send).toHaveBeenCalledOnce();
+    expect(controlChannel.send).not.toHaveBeenCalled();
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('broadcast_gig_control', {p_gig_id:'gig-1',p_message:{type:'SONG_CHANGE',songId:'song-1',timestamp:1}});
     expect(memberChannel.send).toHaveBeenCalledOnce();
   });
 
@@ -117,7 +119,7 @@ describe('SupabaseRealtimeProvider', () => {
     const message = { type: 'GIG_STATUS' as const, status: 'paused' as const, timestamp: 123, messageId: 'event-1' };
     provider.send(message);
     mockChannel.on.mock.calls[0][2]({ payload: message });
-    expect(mockChannel.send).toHaveBeenCalledWith({ type: 'broadcast', event: 'sync', payload: message });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('broadcast_gig_control', {p_gig_id:'gig-1', p_message:message});
     expect(handler).toHaveBeenCalledWith(message);
   });
 
@@ -138,7 +140,7 @@ describe('SupabaseRealtimeProvider', () => {
     await provider.connect('gig-1', 'user-1', true);
     mockChannel.send.mockResolvedValue(status);
 
-    await expect(provider.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 }))
+    await expect(provider.send({ type: 'PING', from: 'user-1', timestamp: 123 }))
       .rejects.toThrow(`Supabase sync send failed: ${status}`);
     provider.disconnect();
   });
@@ -149,11 +151,21 @@ describe('SupabaseRealtimeProvider', () => {
     
     provider.send({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 });
     
-    expect(mockChannel.send).toHaveBeenCalledWith({
-      type: 'broadcast',
-      event: 'sync',
-      payload: { type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 }
-    });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('broadcast_gig_control', {p_gig_id:'gig-1',p_message:{type:'SONG_CHANGE',songId:'song-1',timestamp:123}});
+  });
+
+  it.each([
+    { type: 'SONG_CHANGE', songId: 'forged' },
+    { type: 'SCROLL_SYNC', position: -1, percentage: 150, timestamp: 123 },
+    { type: 'SETLIST_UPDATE', songIds: Array(2001).fill('song'), setlistId: 'setlist', timestamp: 123 },
+  ])('rejects invalid control payload %j', async payload => {
+    const provider = new SupabaseRealtimeProvider();
+    const handler = vi.fn();
+    provider.onMessage(handler);
+    await provider.connect('gig-1', 'user-1', true);
+    mockChannel.on.mock.calls[0][2]({ payload });
+    expect(handler).not.toHaveBeenCalled();
+    provider.disconnect();
   });
 
   it('handles incoming messages', async () => {

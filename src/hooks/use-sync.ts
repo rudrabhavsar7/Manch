@@ -100,20 +100,13 @@ export function useSync() {
           updateMemberRole(msg.userId, msg.role);
           break;
         case 'MEMBER_JOIN':
-          if (msg.userId) {
-            const existingRole = useGigStore.getState().members[msg.userId]?.role;
-            updateMemberRole(msg.userId, msg.role || existingRole || 'musician');
-          }
+          // Roster identity and roles come only from database membership rows.
           break;
         case 'GIG_STATUS':
           if (acceptLatest('gig-status', msg) === null) break;
           setStatus(msg.status);
           break;
         case 'GIG_STATE_REQUEST':
-          if (msg.from) {
-            const existingRole = useGigStore.getState().members[msg.from]?.role;
-            updateMemberRole(msg.from, existingRole || 'musician');
-          }
           if (isHost) {
             engineRef.current?.send({
               type: 'GIG_STATE_RESPONSE',

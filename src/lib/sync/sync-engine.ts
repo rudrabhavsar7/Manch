@@ -135,6 +135,7 @@ export class SyncEngine {
   ) {
     console.warn(`${transport.type} failed to send sync message`, error);
     if (transport.type !== 'supabase' || !this.enabled) return;
+    if (error && typeof error === 'object' && 'retryable' in error && error.retryable === false) return;
     this.queueForSupabase(message);
     this.scheduleSupabaseRetry();
   }
@@ -195,14 +196,14 @@ export class SyncEngine {
 
   private updateTransportStatus() {
     if (!this.enabled) return;
-    this.activeTransport = this.webrtc.status === 'connected' ? this.webrtc
-      : this.supabase.status === 'connected' ? this.supabase : null;
+    // An open LAN channel does not carry authenticated live control authority.
+    this.activeTransport = this.supabase.status === 'connected' ? this.supabase : null;
     this.flushSupabaseOutbox();
     if (this.activeTransport) {
       this.onStatusChangeHandler?.('connected', this.activeTransport.type);
       return;
     }
-    const pending = [this.supabase, this.webrtc].find(transport =>
+    const pending = [this.supabase].find(transport =>
       transport.status === 'connecting' || transport.status === 'reconnecting');
     this.onStatusChangeHandler?.(pending?.status || 'disconnected', pending?.type || 'none');
   }

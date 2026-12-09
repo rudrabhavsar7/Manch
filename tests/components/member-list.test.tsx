@@ -41,15 +41,15 @@ describe('MemberList', () => {
 
   const sampleUserDetails = [
     {
-      user_id: 'user-admin',
+      user_id: 'user-admin', role: 'admin',
       users: { id: 'user-admin', display_name: 'Admin Alice', instrument: 'Drums' },
     },
     {
-      user_id: 'user-coadmin',
+      user_id: 'user-coadmin', role: 'co-admin',
       users: { id: 'user-coadmin', display_name: 'CoAdmin Bob', instrument: 'Keyboard' },
     },
     {
-      user_id: 'user-musician',
+      user_id: 'user-musician', role: 'musician',
       users: { id: 'user-musician', display_name: 'Musician Charlie', instrument: 'Guitar' },
     },
   ];
@@ -92,6 +92,13 @@ describe('MemberList', () => {
     expect(screen.getByText('admin')).toBeInTheDocument();
     expect(screen.getByText('co-admin')).toBeInTheDocument();
     expect(screen.getByText('musician')).toBeInTheDocument();
+  });
+
+  it('removes phantom identities when authoritative membership is empty', async () => {
+    mockSelectEq.mockResolvedValue({ data: [], error: null });
+    render(<MemberList gigId="gig-123" />);
+    await waitFor(() => expect(useGigStore.getState().members).toEqual({}));
+    expect(mockSelectEq.mock.calls.length).toBeLessThan(5);
   });
 
   it('does not render promote or demote buttons when isAdmin is false or not provided', async () => {

@@ -147,7 +147,7 @@ describe('useSync', () => {
     expect(useUIStore.getState().savedPhotoRotations['photo-1']).toBe(270);
   });
 
-  it('updates store members on MEMBER_JOIN message', async () => {
+  it('does not trust membership identities asserted by MEMBER_JOIN', async () => {
     const { result } = renderHook(() => useSync());
     await act(async () => {
       await result.current.connect('gig-1', 'user-1', false);
@@ -159,10 +159,7 @@ describe('useSync', () => {
       }
     });
 
-    expect(useGigStore.getState().members['user-2']).toEqual({
-      id: 'user-2',
-      role: 'musician',
-    });
+    expect(useGigStore.getState().members['user-2']).toBeUndefined();
   });
 
   describe('SETLIST_UPDATE', () => {

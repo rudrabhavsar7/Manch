@@ -1,9 +1,6 @@
 'use client';
 
 import { useSupabase } from './use-supabase';
-import type { Database } from '@/types/database';
-
-type GigStatus = Database['public']['Tables']['gigs']['Row']['status'];
 
 export function useGigActions() {
   const supabase = useSupabase();

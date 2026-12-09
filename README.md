@@ -6,7 +6,7 @@ Real-time setlist sync for musicians. Manch is an installable PWA that keeps a b
 
 - **Song Library** — manage lyrics and chords with column-aligned chords above lyrics
 - **Setlist Management** — drag-and-drop reordering, private/public visibility, and sharing
-- **Live Gig Sync** — WebRTC data channels with Supabase Realtime transport and signaling
+- **Live Gig Sync** — authenticated Supabase control broadcasts with WebRTC peer channels; cloud connectivity is required for authoritative controls
 - **Scroll Sync** — host-driven, throttled scroll-position broadcasting
 - **Personal Annotations** — private inline markers and general notes with local caching
 - **Transpose** — per-musician, non-destructive chord transposition
@@ -21,7 +21,7 @@ See [Known Product and Engineering Gaps](docs/known-gaps.md) for current limitat
 
 - **Framework:** Next.js 15 App Router and React 19
 - **Backend:** Supabase PostgreSQL, Row Level Security, Auth, Realtime, and Storage
-- **Live Sync:** WebRTC data channels plus Supabase Realtime
+- **Live Sync:** Supabase control broadcasts with current-role authorization, plus WebRTC peer channels
 - **Styling:** Tailwind CSS and Radix UI/shadcn/ui
 - **State:** Zustand
 - **Local Database:** Dexie.js over IndexedDB
@@ -69,6 +69,9 @@ pnpm build
 
 ## Documentation
 
+- [Production Readiness Audit](docs/superpowers/specs/2026-12-09-production-readiness-audit.md)
+- [Production Readiness Plan](docs/superpowers/plans/2026-12-09-production-readiness.md)
+- [Release Operations](docs/operations/releasing.md)
 - [Product Requirements](docs/PRD.md)
 - [Design Specification](docs/superpowers/specs/2026-09-18-manch-design.md)
 - [Implementation Plan](docs/superpowers/plans/2026-09-18-manch-implementation.md)

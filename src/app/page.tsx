@@ -27,7 +27,7 @@ export default function Home() {
         </p>
         <p className="text-sm sm:text-base text-textSecondary/80 max-w-xl">
           Keep your entire band locked in sync on stage. Instant chords, synchronized lyrics,
-          personal private annotations, and sub-100ms LAN sync that never drops.
+          personal private annotations, and live controls over an authenticated cloud connection.
         </p>
 
         <div className="flex flex-wrap justify-center gap-3 pt-4">
@@ -72,7 +72,7 @@ export default function Home() {
                 <Radio className="h-5 w-5" />
               </div>
               <CardTitle className="text-lg font-semibold text-textPrimary">
-                Sub-100ms Stage Sync
+                Live Stage Sync
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-textSecondary">

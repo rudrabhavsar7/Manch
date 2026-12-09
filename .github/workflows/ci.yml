@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [staging, main]
+  push:
+    branches: [main, 'codex/**', 'feat/**']
+  merge_group:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: local-test-placeholder
+
+jobs:
+  staging-acceptance:
+    name: staging-acceptance
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_HEAD_REF: ${{ github.head_ref }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      STAGING_DEPLOY_ENABLED: ${{ vars.STAGING_DEPLOY_ENABLED }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Require tested staging deployment for this exact source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PR_HEAD_REF" = staging
+          if [ "$STAGING_DEPLOY_ENABLED" != true ]; then
+            echo 'Hosted staging is pending; production promotion is blocked.'
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "$PR_HEAD_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^{tree})"
+          RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/staging.yml/runs?branch=staging&head_sha=$PR_HEAD_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+          test -n "$RUN_ID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "deploy" and .conclusion == "success") | .id' | grep -q .
+
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: node --test tooling/staging-targets.test.mjs tooling/hosted-staging-safety.test.mjs tooling/staging-fixture-lifecycle.test.mjs tooling/staging-entry.test.mjs
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      MANCH_E2E_RESET: local-disposable
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start disposable Supabase
+        run: pnpm dlx supabase@3.5.0 start --exclude studio,postgres-meta,edge-runtime,logflare,vector,supavisor,mailpit
+      - name: Export only local test credentials
+        shell: bash
+        run: |
+          pnpm dlx supabase@3.5.0 status -o json > "$RUNNER_TEMP/supabase-status.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const status = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/supabase-status.json', 'utf8'));
+          if (new URL(status.API_URL).hostname !== '127.0.0.1') throw new Error('Expected local test API');
+          fs.appendFileSync(process.env.GITHUB_ENV, `NEXT_PUBLIC_SUPABASE_URL=${status.API_URL}\nNEXT_PUBLIC_SUPABASE_ANON_KEY=${status.ANON_KEY}\n`);
+          NODE
+      - run: pnpm test:db
+      - run: pnpm test:upgrade
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Critical browser acceptance
+        run: pnpm test:e2e tests/e2e/home.spec.ts tests/e2e/auth.spec.ts tests/e2e/protected-routes.spec.ts tests/e2e/admission-security.spec.ts tests/e2e/authority-security.spec.ts tests/e2e/two-devices-parallel.spec.ts --fail-on-flaky-tests
+      - name: Dispose only this job's stack
+        if: always()
+        run: pnpm dlx supabase@3.5.0 stop --no-backup

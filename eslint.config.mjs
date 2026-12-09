@@ -12,6 +12,11 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // Public SVG logos and private/signed photo previews intentionally bypass the image optimizer.
+    files: ["src/components/ui/logo.tsx", "src/components/songs/photo-uploader.tsx", "src/components/photos/immersive-photo-viewer.tsx"],
+    rules: { "@next/next/no-img-element": "off" },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

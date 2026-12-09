@@ -38,8 +38,8 @@ export function JoinGigForm() {
     pinValue?: string;
     gigIdValue?: string;
   }) {
-    if (!pinValue && !gigIdValue) {
-      setError('Please enter a 4-digit PIN');
+    if (!pinValue || !/^\d{4}$/.test(pinValue)) {
+      setError(gigIdValue ? 'This QR code has no PIN. Enter the stage PIN to join.' : 'Please enter a 4-digit PIN');
       return;
     }
 
@@ -47,15 +47,6 @@ export function JoinGigForm() {
     setError(null);
 
     try {
-      // Start gig lookup immediately — independent of auth check.
-      let query = supabase.from('gigs').select('id, setlist_id, status').eq('status', 'live');
-      if (pinValue) {
-        query = query.eq('pin', pinValue.padStart(4, '0'));
-      } else if (gigIdValue) {
-        query = query.eq('id', gigIdValue);
-      }
-      const gigPromise = query.single();
-
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -79,23 +70,17 @@ export function JoinGigForm() {
         console.error('Failed to ensure user profile:', profileErr);
       }
 
-      const { data: gig, error: gigErr } = await gigPromise;
-      if (gigErr || !gig) throw new Error('No active gig found with this PIN');
-
-      // 3. Insert membership first with onConflict so user becomes a member for RLS
-      const { error: memberErr } = await supabase.from('gig_members').upsert(
-        {
-          gig_id: gig.id,
-          user_id: user.id,
-          role: 'musician',
-        },
-        { onConflict: 'gig_id,user_id' },
-      );
-
-      if (memberErr) {
-        console.error('Failed to join gig member:', memberErr);
-        throw new Error('Failed to join gig. Please try again.');
-      }
+      // Admission is atomic and enforced by the database, including PIN/state
+      // checks and per-account throttling. Public IDs never grant membership.
+      const response = await fetch('/api/gigs/join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinValue }),
+      });
+      const admission = await response.json();
+      if (response.status === 503 || response.status === 401) throw new Error('Failed to join gig. Please try again.');
+      if (admission?.error_code === 'rate_limited') throw new Error('Too many join attempts. Please wait 5 minutes.');
+      if (!admission?.gig_id || admission.error_code) throw new Error('No active gig found with this PIN');
+      const gig = { id: admission.gig_id, setlist_id: admission.setlist_id };
 
       // 4. Now query setlist & songs (user is now a member, satisfying is_gig_member() RLS)
       if (gig.setlist_id) {
