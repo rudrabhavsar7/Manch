@@ -25,39 +25,39 @@
 
 | # | Feature | Status | Notes |
 |---|---------|--------|-------|
-| 1 | Auth (email/password) | ✅ Done | Supabase Auth, login/signup pages |
-| 2 | Song Library (chords-above-lyrics) | ✅ Done | `[Am]word` format, parser, editor |
-| 3 | Setlist management (CRUD, reorder, privacy) | ✅ Done | dnd-kit, public/private |
-| 4 | Setlist templates / reuse | ✅ Done | Multi-setlist queue (commit `16ec37e`) |
-| 5 | Gig hosting (PIN + QR) | ✅ Done | QR display + scanner |
-| 6 | Gig joining (PIN/QR) | ✅ Done | 4-digit PIN rate-limited |
-| 7 | Live sync (WebRTC + Supabase fallback) | ✅ Done | Star topology, sync engine abstracts transport |
-| 8 | Dual signaling (Supabase + QR) | 🟡 Partial | Supabase signaling works; offline QR signaling is not wired into the join flow |
-| 9 | Scroll sync (admin → musicians) | ✅ Done | Throttled 10/s, opt-in lock |
-| 10 | Personal annotations (inline + general) | ✅ Done | Private per user, offline-queued |
-| 11 | Transpose (per-musician per-song) | ✅ Done | Non-destructive |
-| 12 | Auto-scroll (teleprompter) | ✅ Done | Configurable speed |
-| 13 | Offline mode | 🟡 Partial | Cache and write queue exist; reload restoration and automatic queue replay remain open |
-| 14 | BPM/Key indicators | ✅ Done | |
-| 15 | Musician profiles | ✅ Done | Instrument, role, display name |
-| 16 | Font size control | ✅ Done | Persisted per user |
-| 17 | Dark/Light theme | ✅ Done | Dark = Stage Mode (default), Light = Rehearsal |
-| 18 | Gig history | ✅ Done | |
-| 19 | Co-admin promotion | ✅ Done | Dynamic role management |
-| 20 | Connection status indicator | ✅ Done | LAN / Cloud / Offline badge |
+| 1 | Auth (email/password) | PASS Done | Supabase Auth, login/signup pages |
+| 2 | Song Library (chords-above-lyrics) | PASS Done | `[Am]word` format, parser, editor |
+| 3 | Setlist management (CRUD, reorder, privacy) | PASS Done | dnd-kit, public/private |
+| 4 | Setlist templates / reuse | PASS Done | Multi-setlist queue (commit `16ec37e`) |
+| 5 | Gig hosting (PIN + QR) | PASS Done | QR display + scanner |
+| 6 | Gig joining (PIN/QR) | PASS Done | 4-digit PIN rate-limited |
+| 7 | Live sync (WebRTC + Supabase fallback) | PASS Done | Star topology, sync engine abstracts transport |
+| 8 | Dual signaling (Supabase + QR) | PARTIAL Partial | Supabase signaling works; offline QR signaling is not wired into the join flow |
+| 9 | Scroll sync (admin → musicians) | PASS Done | Throttled 10/s, opt-in lock |
+| 10 | Personal annotations (inline + general) | PASS Done | Private per user, offline-queued |
+| 11 | Transpose (per-musician per-song) | PASS Done | Non-destructive |
+| 12 | Auto-scroll (teleprompter) | PASS Done | Configurable speed |
+| 13 | Offline mode | PARTIAL Partial | Cache and write queue exist; reload restoration and automatic queue replay remain open |
+| 14 | BPM/Key indicators | PASS Done | |
+| 15 | Musician profiles | PASS Done | Instrument, role, display name |
+| 16 | Font size control | PASS Done | Persisted per user |
+| 17 | Dark/Light theme | PASS Done | Dark = Stage Mode (default), Light = Rehearsal |
+| 18 | Gig history | PASS Done | |
+| 19 | Co-admin promotion | PASS Done | Dynamic role management |
+| 20 | Connection status indicator | PASS Done | LAN / Cloud / Offline badge |
 
 ### Beyond MVP (shipped)
 
 | Feature | Status | Commit / Notes |
 |---------|--------|----------------|
-| Mid-gig setlist swap (queue) | ✅ Done | `16ec37e` |
-| Immersive photo viewer (phone) | ✅ Done | `c484bf2`, swipe nav `1fd8d5f` |
-| Photo upload per song | ✅ Done | `photo-uploader.tsx`, `use-song-photos` |
-| Admin setlist search in live gig | ✅ Done | `97140dd` |
-| Mobile/tablet polish | ✅ Done | `841cf99`, 390px fixes `3ea73bb` |
-| Load test (20 browsers) | ✅ Done | `docs/superpowers/specs/2026-09-24-load-testing-results.md` |
-| Seed scripts (Desi/Dakla/Timli/Sanedo/3-Tali song books) | ✅ Done | `scripts/seed-*.mjs` |
-| Brand identity (logo, PWA icons, favicons, OG) | ✅ Done | `68b838a` and related assets |
+| Mid-gig setlist swap (queue) | PASS Done | `16ec37e` |
+| Immersive photo viewer (phone) | PASS Done | `c484bf2`, swipe nav `1fd8d5f` |
+| Photo upload per song | PASS Done | `photo-uploader.tsx`, `use-song-photos` |
+| Admin setlist search in live gig | PASS Done | `97140dd` |
+| Mobile/tablet polish | PASS Done | `841cf99`, 390px fixes `3ea73bb` |
+| Load test (20 browsers) | PASS Done | `docs/superpowers/specs/2026-09-24-load-testing-results.md` |
+| Seed scripts (Desi/Dakla/Timli/Sanedo/3-Tali song books) | PASS Done | `scripts/seed-*.mjs` |
+| Brand identity (logo, PWA icons, favicons, OG) | PASS Done | `68b838a` and related assets |
 
 ---
 

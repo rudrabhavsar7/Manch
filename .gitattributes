@@ -1,0 +1,2 @@
+# Git hook entry points must remain executable shell text on every platform.
+.agents/git-hooks/* text eol=lf

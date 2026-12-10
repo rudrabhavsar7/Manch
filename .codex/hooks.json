@@ -1,0 +1,28 @@
+{
+  "description": "Generated adapter; shared implementation is .agents/hooks/.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"try{const root=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim();import(require('node:url').pathToFileURL(require('node:path').join(root,'.agents/hooks/guard.mjs')).href).then(m=>m.run('session')).catch(()=>{process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:'GUARD_UNAVAILABLE: stop for owner review.'}}))})}catch{process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:'GUARD_UNAVAILABLE: stop for owner review.'}}))}\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"try{const root=require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim();import(require('node:url').pathToFileURL(require('node:path').join(root,'.agents/hooks/guard.mjs')).href).then(m=>m.run('pre')).catch(()=>{process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:'GUARD_UNAVAILABLE: stop for owner review.'}}))})}catch{process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:'GUARD_UNAVAILABLE: stop for owner review.'}}))}\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

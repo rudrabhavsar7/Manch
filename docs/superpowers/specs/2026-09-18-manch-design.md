@@ -458,15 +458,15 @@ Only **annotations** and **user settings** are writable offline. Songs, setlists
 
 | Feature | Works Offline? |
 |---|---|
-| View cached songs | ✅ |
-| View cached setlist | ✅ |
-| Create/edit annotations | ✅ (queued) |
-| Transpose chords | ✅ (client-side) |
-| Auto-scroll | ✅ (client-side) |
-| Font size change | ✅ |
-| Live sync (song changes) | ❌ Needs WebRTC (LAN) or Supabase (internet) |
-| Create new songs | ❌ Needs Supabase |
-| Join new gig | ❌ Needs Supabase or QR signaling |
+| View cached songs | PASS |
+| View cached setlist | PASS |
+| Create/edit annotations | PASS (queued) |
+| Transpose chords | PASS (client-side) |
+| Auto-scroll | PASS (client-side) |
+| Font size change | PASS |
+| Live sync (song changes) | FAIL Needs WebRTC (LAN) or Supabase (internet) |
+| Create new songs | FAIL Needs Supabase |
+| Join new gig | FAIL Needs Supabase or QR signaling |
 
 ## 9. Error Handling & Edge Cases
 

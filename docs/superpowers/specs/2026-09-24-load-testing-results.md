@@ -33,10 +33,10 @@ We performed an end-to-end real-time load test simulating a live band performanc
 
 | Metric | p50 Latency | p95 Latency | Max Latency | SLA Target | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Parallel Login (20 clients)** | 10,725 ms | 14,857 ms | 14,857 ms | < 3,000 ms | ⚠️ WARN* |
-| **Parallel Gig Join (19 clients)** | 13,229 ms | 27,640 ms | 27,640 ms | < 3,000 ms | ⚠️ WARN* |
-| **Realtime Song Switch Sync** | 3,180 ms | 5,010 ms | 5,010 ms | < 2,000 ms | ⚠️ WARN |
-| **Realtime Chord Transpose** | 276 ms | 276 ms | 276 ms | < 2,000 ms | ✅ **PASS** |
+| **Parallel Login (20 clients)** | 10,725 ms | 14,857 ms | 14,857 ms | < 3,000 ms | WARNING WARN* |
+| **Parallel Gig Join (19 clients)** | 13,229 ms | 27,640 ms | 27,640 ms | < 3,000 ms | WARNING WARN* |
+| **Realtime Song Switch Sync** | 3,180 ms | 5,010 ms | 5,010 ms | < 2,000 ms | WARNING WARN |
+| **Realtime Chord Transpose** | 276 ms | 276 ms | 276 ms | < 2,000 ms | PASS **PASS** |
 
 *\*Note: Parallel Login and Gig Join latencies include sequential batching intervals (concurrency = 4) and remote SSL roundtrips to Supabase Cloud Auth API.*
 

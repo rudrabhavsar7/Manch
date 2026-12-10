@@ -7,6 +7,10 @@
     "node": "24.x"
   },
   "scripts": {
+    "agents:setup": "node .agents/scripts/setup.mjs",
+    "agents:sync": "node .agents/scripts/adapters.mjs",
+    "agents:check": "node .agents/scripts/check-repository.mjs",
+    "test:agents": "node --test .agents/tests/*.test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

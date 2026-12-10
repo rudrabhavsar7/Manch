@@ -52,3 +52,7 @@ scripts/*
 
 
 .env*
+
+# Generated local agent discovery links and index caches
+/.claude/skills/
+/.serena/

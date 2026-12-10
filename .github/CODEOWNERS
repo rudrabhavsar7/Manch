@@ -1,0 +1,10 @@
+# Review routing; branch settings must separately require code owner approval.
+/.agents/ @rudrabhavsar7
+/.codex/ @rudrabhavsar7
+/.claude/ @rudrabhavsar7
+/.github/ @rudrabhavsar7
+/supabase/ @rudrabhavsar7
+/AGENTS.md @rudrabhavsar7
+/CLAUDE.md @rudrabhavsar7
+/vercel.json @rudrabhavsar7
+/package.json @rudrabhavsar7
