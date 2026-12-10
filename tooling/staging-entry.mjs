@@ -6,6 +6,16 @@ import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {validateStagingTargets} from './staging-targets.mjs';
 
+export async function inspectPublishedEntry(receipt,inspect) {
+  const id=receipt.deployment?.id || receipt.id;
+  assert(typeof id==='string' && /^dpl_[a-zA-Z0-9]+$/.test(id),'Staging entry deployment identity missing');
+  const deployment=await inspect(id);
+  assert.equal(deployment.id,id,'Staging entry deployment identity mismatch');
+  assert.equal(deployment.name,'manch-staging','Staging entry project mismatch');
+  assert.equal(deployment.readyState,'READY','Staging entry must be READY');
+  return deployment;
+}
+
 export function createStagingEntryConfig(env) {
   validateStagingTargets(env);
   assert.equal(env.VERCEL_PROJECT_ID,'prj_es3uCLPZdbVSuY2scmBC3N0euhHh','Only the isolated staging project may publish an entry');
@@ -58,8 +68,12 @@ async function publishStagingEntry(env) {
     const result=spawnSync(process.execPath,[env.npm_execpath,'dlx','vercel@68.9.0','deploy','--cwd',directory,'--prod','--yes','--json'],{env,encoding:'utf8',timeout:120000});
     if(result.status!==0)throw new Error(`Staging entry publication failed: ${result.stderr || result.error?.message || 'unknown error'}`);
     const receipt=JSON.parse(result.stdout);
-    assert.equal(receipt.deployment?.readyState,'READY');
-    console.log(`Published staging entry ${receipt.deployment.id}; application remains at ${env.STAGING_DEPLOYMENT_URL}`);
+    const deployment=await inspectPublishedEntry(receipt,async id=>{
+      const inspected=spawnSync(process.execPath,[env.npm_execpath,'dlx','vercel@68.9.0','inspect',id,'--wait','--timeout','90s','--json'],{env,encoding:'utf8',timeout:120000});
+      if(inspected.status!==0)throw new Error(`Staging entry inspection failed: ${inspected.stderr || inspected.error?.message || 'unknown error'}`);
+      return JSON.parse(inspected.stdout);
+    });
+    console.log(`Published staging entry ${deployment.id}; application remains at ${env.STAGING_DEPLOYMENT_URL}`);
     await verifyStagingEntry(env);
   } finally {
     const resolved=path.resolve(directory);
