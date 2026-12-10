@@ -14,6 +14,15 @@ describe('server-owned admission transaction', () => {
     mocks.getUser.mockResolvedValue({ data:{user:{id:'verified-user'}}, error:null });
     mocks.rpc.mockResolvedValue({data:[{gig_id:'gig',setlist_id:'set',error_code:null}],error:null});
   });
+  it('identifies v1 on responses', async () => {
+    expect((await POST(request())).headers.get('X-Manch-API-Version')).toBe('1');
+  });
+  it('rejects unsupported versions before authentication', async () => {
+    const req = request(); req.headers.set('X-Manch-API-Version', '2');
+    expect((await POST(req)).status).toBe(400);
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it('derives identity from the verified session and does not forward transaction headers', async () => {
     expect((await POST(request())).status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith('join_gig',{p_pin:'4821',p_user_id:'verified-user'});

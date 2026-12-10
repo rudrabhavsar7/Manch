@@ -1,0 +1,68 @@
+{
+  "uid": "manch-local",
+  "title": "Manch local observability",
+  "description": "Validated server records from this checkout. Empty panels mean no matching records; browser console output is not collected.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "tags": ["manch", "local"],
+  "timezone": "browser",
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "10s",
+  "templating": {
+    "list": [{
+      "name": "environment",
+      "label": "Environment",
+      "type": "query",
+      "datasource": { "type": "loki", "uid": "manch-loki" },
+      "query": "label_values({service_name=\"manch\"}, environment)",
+      "refresh": 1,
+      "includeAll": true,
+      "allValue": ".*",
+      "multi": false,
+      "current": { "text": "All", "value": "$__all" }
+    }]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Errors in selected range",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "manch-loki" },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({service_name=\"manch\",environment=~\"$environment\",level=\"error\"}[$__range]))", "queryType": "instant" }],
+      "fieldConfig": { "defaults": { "unit": "short", "noValue": "No error records" }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } }
+    },
+    {
+      "id": 2,
+      "title": "API duration p95 by route",
+      "description": "Request completion duration, milliseconds. Includes allowed admission outcomes; no request bodies or URLs.",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 16, "x": 8, "y": 0 },
+      "datasource": { "type": "loki", "uid": "manch-loki" },
+      "targets": [{ "refId": "A", "expr": "quantile_over_time(0.95, {service_name=\"manch\",environment=~\"$environment\"} | json | event=\"http.request.completed\" | unwrap durationMs | __error__=\"\" [$__auto]) by (route)", "queryType": "range", "legendFormat": "{{route}}" }],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "title": "Observed application versions and source commits",
+      "description": "Version fields are parsed at query time. They are never Loki stream labels.",
+      "type": "table",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "loki", "uid": "manch-loki" },
+      "targets": [{ "refId": "A", "expr": "sum by (appVersion, apiVersion, syncProtocolVersion, commit, sourceDirty) (count_over_time({service_name=\"manch\",environment=~\"$environment\"} | json | __error__=\"\" [$__range]))", "queryType": "instant" }],
+      "transformations": [{ "id": "labelsToFields", "options": {} }],
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 4,
+      "title": "Recent validated server logs",
+      "type": "logs",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 13 },
+      "datasource": { "type": "loki", "uid": "manch-loki" },
+      "targets": [{ "refId": "A", "expr": "{service_name=\"manch\",environment=~\"$environment\"} | json", "queryType": "range", "maxLines": 500 }],
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" }
+    }
+  ]
+}

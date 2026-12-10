@@ -27,6 +27,8 @@ Manch is an installable Next.js PWA for live musicians. A leader chooses songs a
 | Database contracts | `src/types/database.ts`, `supabase/migrations/` |
 | Local and hosted verification | `tests/`, `supabase/tests/`, `tooling/` |
 | Agent configuration and safeguards | `.agents/`; generated discovery adapters at required client paths |
+| Build and protocol identity | `src/lib/version.ts`, `tooling/build-metadata.mjs`, API v1 route aliases and sync message validators |
+| Structured logs and local collector | `src/lib/observability/`, `src/instrumentation.ts`, `tooling/logged-next.mjs`, `observability/` |
 
 ## Expansion strategy
 

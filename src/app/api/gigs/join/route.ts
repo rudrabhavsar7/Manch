@@ -1,11 +1,31 @@
+import { API_VERSION, unsupportedApiVersion, unsupportedApiVersionResponse } from '@/lib/version';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-const reply = (body: unknown, status: number) => Response.json(body, {
-  status, headers: { 'Cache-Control': 'no-store' },
-});
+import { randomUUID } from 'node:crypto';
+import { logEvent } from '@/lib/observability/logger';
 
 export async function POST(request: Request) {
+  const startedAt = performance.now();
+  const complete = (response: Response, outcome?: string) => {
+    try {
+      const status = response.status;
+      const result = outcome ?? (status < 400 ? 'success' : status === 401 ? 'unauthorized'
+        : status === 403 ? 'forbidden' : status === 429 ? 'rate_limited'
+          : status === 503 ? 'unavailable' : status >= 500 ? 'internal_error' : 'invalid_request');
+      logEvent(status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info', 'http.request.completed', {
+        requestId: randomUUID(), route: 'gigs.join', method: 'POST', status, outcome: result,
+        durationMs: Math.min(300000, Math.max(0, performance.now() - startedAt)),
+      });
+    } catch {
+      // Logging failures must not alter admission responses.
+    }
+    return response;
+  };
+  const reply = (body: unknown, status: number) => complete(Response.json(body, {
+    status, headers: { 'Cache-Control': 'no-store', 'X-Manch-API-Version': String(API_VERSION) },
+  }));
+  try {
+  if (unsupportedApiVersion(request)) return complete(unsupportedApiVersionResponse(), 'unsupported_version');
   // Next can reconstruct an internal listener hostname. Host is the public
   // request authority; never trust a caller-supplied forwarded hostname here.
   const publicUrl = new URL(request.url);
@@ -43,4 +63,9 @@ export async function POST(request: Request) {
     const result = data[0];
     return reply(result, result.error_code==='rate_limited' ? 429 : result.error_code ? 400 : 200);
   } catch { return reply({error_code:'unavailable'},503); }
+  } catch {
+    // Session and request-stream failures must fail closed, emit one safe
+    // outcome, and never expose an exception's message or framework HTML.
+    return reply({error_code:'unavailable'},500);
+  }
 }

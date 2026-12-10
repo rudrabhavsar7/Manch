@@ -1,3 +1,4 @@
+import { SYNC_PROTOCOL_VERSION } from '@/lib/version';
 import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { WebRTCProvider } from './webrtc-provider';
 import { SupabaseRealtimeProvider } from './supabase-provider';
@@ -74,6 +75,7 @@ export class SyncEngine {
     if (!this.enabled) return;
     const wireMessage: SyncMessage = {
       ...message,
+      protocolVersion: SYNC_PROTOCOL_VERSION,
       messageId: message.messageId || globalThis.crypto?.randomUUID?.()
         || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
       senderId: message.senderId || this.senderId || undefined,
@@ -101,6 +103,7 @@ export class SyncEngine {
   
   private handleMessage(msg: SyncMessage) {
     if (!this.enabled) return;
+    if (msg.protocolVersion !== undefined && msg.protocolVersion !== SYNC_PROTOCOL_VERSION) return;
     if (msg.messageId) {
       if (this.seenMessageIds.has(msg.messageId)) return;
       this.rememberMessage(msg.messageId);

@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: Manch local
+    orgId: 1
+    folder: Manch
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

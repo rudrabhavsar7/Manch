@@ -1,0 +1,80 @@
+name: manch-observability
+
+x-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: 5m
+    max-file: '2'
+
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    command: ['-config.file=/etc/loki/config.yaml']
+    ports: ['127.0.0.1:3101:3100']
+    volumes:
+      - ./loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    mem_limit: 384m
+    environment:
+      GOMEMLIMIT: 288MiB
+    cpus: 0.75
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/tmp:size=32m']
+    logging: *bounded-logging
+
+  alloy:
+    image: grafana/alloy:v1.22.1
+    user: '473:473'
+    command: ['run', '--disable-reporting', '--storage.path=/var/lib/alloy', '--server.http.listen-addr=127.0.0.1:12345', '/etc/alloy/config.alloy']
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ../.superpowers/observability/logs:/var/log/manch:ro
+      - alloy-data:/var/lib/alloy
+    depends_on: [loki]
+    mem_limit: 192m
+    cpus: 0.50
+    environment:
+      GOMEMLIMIT: 144MiB
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/tmp:size=16m']
+    logging: *bounded-logging
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    ports: ['127.0.0.1:3300:3000']
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+      GF_SERVER_ROOT_URL: http://localhost:3300
+    secrets: [grafana_admin]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [loki]
+    mem_limit: 256m
+    cpus: 0.50
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/tmp:size=32m']
+    logging: *bounded-logging
+
+secrets:
+  grafana_admin:
+    file: ../.superpowers/observability/grafana-admin.secret
+
+volumes:
+  loki-data:
+  alloy-data:
+  grafana-data:

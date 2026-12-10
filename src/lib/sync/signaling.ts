@@ -1,12 +1,13 @@
+import { SYNC_PROTOCOL_VERSION } from '@/lib/version';
 import { createClient } from '../supabase/client';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { parseSignalMessage } from './message-validation';
 
-export type SignalMessage = 
+export type SignalMessage = (
   | { type: 'OFFER'; from: string; to: string; sdp: RTCSessionDescriptionInit }
   | { type: 'ANSWER'; from: string; to: string; sdp: RTCSessionDescriptionInit }
   | { type: 'ICE_CANDIDATE'; from: string; to: string; candidate: RTCIceCandidateInit }
-  | { type: 'JOIN'; from: string };
+  | { type: 'JOIN'; from: string }) & { protocolVersion?: number };
 
 export class WebRTCSignaling {
   private channel: RealtimeChannel | null = null;
@@ -50,7 +51,7 @@ export class WebRTCSignaling {
     void this.channel.send({
       type: 'broadcast',
       event: 'signal',
-      payload: message,
+      payload: { ...message, protocolVersion: SYNC_PROTOCOL_VERSION },
     }).catch(error => console.warn('WebRTC signaling send failed', error));
   }
 

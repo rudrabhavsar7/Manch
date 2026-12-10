@@ -32,6 +32,16 @@ describe('SyncEngine', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('drops future versions before deduplication but accepts legacy v1', async () => {
+    const received = vi.fn(); engine.onMessage(received);
+    await engine.connect('gig-1', 'user-1', true);
+    const legacy: SyncMessage = { type: 'PING', from: 'other', timestamp: 1, messageId: 'same-id' };
+    supabase.receive({ ...legacy, protocolVersion: 2 });
+    expect(received).not.toHaveBeenCalled();
+    supabase.receive(legacy);
+    expect(received).toHaveBeenCalledWith(legacy);
+  });
+
   it('reports control disconnected while a LAN peer remains connected', async () => {
     const status = vi.fn();
     engine.onStatusChange(status);
@@ -108,8 +118,10 @@ describe('SyncEngine', () => {
     expect(webrtc.send).toHaveBeenCalledOnce();
     expect(supabase.send).toHaveBeenCalledOnce();
     const wireMessage = webrtc.send.mock.calls[0][0];
+    expect(wireMessage.protocolVersion).toBe(1);
     expect(wireMessage).toEqual({
       ...message,
+      protocolVersion: 1,
       messageId: expect.any(String),
       senderId: 'user-1',
       senderSessionId: expect.any(String),

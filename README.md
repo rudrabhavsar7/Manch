@@ -21,6 +21,12 @@ Start with [AGENTS.md](AGENTS.md), the [architecture map](docs/architecture.md),
 
 See [Known Product and Engineering Gaps](docs/known-gaps.md) for current limitations, including true offline signaling and gig restoration.
 
+## Versions and local observability
+
+Application releases use semantic versions with build commit/source-state metadata. API v1 is available alongside the existing join endpoint; live-sync protocol v1 continues to accept legacy unversioned messages. See [versioning and compatibility](docs/operations/versioning.md) for release preparation and rollout rules.
+
+For local logs, run `pnpm observability:setup`, `pnpm observability:up`, then `pnpm dev:observability`. Grafana is at [localhost:3300](http://localhost:3300); its generated admin password stays in the ignored local secret file. Only validated application records are collected. This stack does not export deployed Vercel logs or browser console output. See [local Grafana operations](docs/operations/observability.md).
+
 ## Tech Stack
 
 - **Framework:** Next.js 15 App Router and React 19

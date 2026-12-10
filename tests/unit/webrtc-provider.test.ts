@@ -45,6 +45,22 @@ describe('WebRTCProvider', () => {
 
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
+  it('versions native heartbeat requests and replies without accepting future versions', async () => {
+    const provider = new WebRTCProvider(); provider.onMessage(vi.fn());
+    const connecting = provider.connect('gig-1', 'host-1', true);
+    const signal = (provider as any).signaling.onSignal.mock.calls[0][0];
+    await signal({ type: 'JOIN', from: 'client-1' });
+    const channel = (provider as any).channels.get('client-1'); channel.onopen(); await connecting;
+    vi.advanceTimersByTime(5000);
+    expect(JSON.parse(channel.send.mock.calls.at(-1)[0])).toMatchObject({ type: 'PING', protocolVersion: 1 });
+    channel.send.mockClear();
+    channel.onmessage({ data: JSON.stringify({ type: 'PING', from: 'client-1', timestamp: 1, protocolVersion: 2 }) });
+    expect(channel.send).not.toHaveBeenCalled();
+    channel.onmessage({ data: JSON.stringify({ type: 'PING', from: 'client-1', timestamp: 1 }) });
+    expect(JSON.parse(channel.send.mock.calls.at(-1)[0])).toMatchObject({ type: 'PONG', protocolVersion: 1 });
+    provider.disconnect();
+  });
+
   it('does not report connected before a host data channel opens', async () => {
     const provider = new WebRTCProvider();
     const status = vi.fn();

@@ -69,6 +69,16 @@ describe('WebRTCSignaling', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('stamps outgoing signaling and rejects unknown incoming versions', async () => {
+    mockChannel.send.mockResolvedValue('ok');
+    const signaling = new WebRTCSignaling(); const received = vi.fn(); signaling.onSignal(received);
+    await signaling.connect('gig-1', 'user-1');
+    signaling.send({ type: 'JOIN', from: 'user-1' });
+    expect(mockChannel.send).toHaveBeenCalledWith({ type: 'broadcast', event: 'signal', payload: { type: 'JOIN', from: 'user-1', protocolVersion: 1 } });
+    mockChannel.on.mock.calls[0][2]({ payload: { type: 'JOIN', from: 'user-2', protocolVersion: 2 } });
+    expect(received).not.toHaveBeenCalled();
+  });
+
   it('disconnects', async () => {
     const signaling = new WebRTCSignaling();
     await signaling.connect('gig-1', 'user-1');
