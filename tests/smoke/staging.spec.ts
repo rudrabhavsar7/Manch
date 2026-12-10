@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { prepareDeploymentAccess } from '../../tooling/deployment-access.mjs';
 
 test.beforeAll(() => {
   const target = process.env.STAGING_DEPLOYMENT_URL;
@@ -11,13 +12,7 @@ test.beforeEach(async ({ context, page }) => {
   page.on('pageerror', error => console.error('Staging client error:', error.message));
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (!secret) return;
-  const origin = new URL(process.env.STAGING_DEPLOYMENT_URL!).origin;
-  // Never forward a deployment bypass credential to the backend or other origins.
-  await context.route(`${origin}/**`, async route => {
-    await route.continue({ headers: {
-      ...route.request().headers(), 'x-vercel-protection-bypass': secret,
-    } });
-  });
+  await prepareDeploymentAccess(context, new URL(process.env.STAGING_DEPLOYMENT_URL!));
 });
 
 test('login renders without an application error', async ({ page }) => {
