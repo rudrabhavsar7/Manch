@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {chromium,expect} from '@playwright/test';
 import {createFixtureAccounts,cleanupStagingFixtures} from './staging-fixture-lifecycle.mjs';
+import {prepareDeploymentAccess} from './deployment-access.mjs';
 
 const ref=process.env.STAGING_SUPABASE_PROJECT_REF;
 const productionRef=process.env.PRODUCTION_SUPABASE_PROJECT_REF;
@@ -31,15 +32,11 @@ async function account(role) {
 }
 async function pageFor(user) {
   const context=await browser.newContext();
+  await prepareDeploymentAccess(context,target);
   await context.route('**/*',async route=>{
     const request=route.request(),host=new URL(request.url()).hostname;
     if(host.endsWith('.supabase.co') && host!==`${ref}.supabase.co`)throw new Error('Non-staging backend request');
-    const headers={...request.headers()};
-    if(new URL(request.url()).origin===target.origin) {
-      if(process.env.VERCEL_AUTOMATION_BYPASS_SECRET)headers['x-vercel-protection-bypass']=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-      else if(process.env.VERCEL_OIDC_TOKEN)headers['x-vercel-trusted-oidc-idp-token']=process.env.VERCEL_OIDC_TOKEN;
-    }
-    await route.continue({headers});
+    await route.continue();
   });
   const page=await context.newPage();page.setDefaultTimeout(20000);
   await page.goto(new URL('/auth/login',target).href);
@@ -68,6 +65,8 @@ try {
   await hostPage.goto(new URL(`/gigs/${gig.id}`,target).href);
   await expect(hostPage.getByRole('heading',{name:'Staging Song 1',exact:true})).toBeVisible();
   const memberPage=await pageFor(member);
+  // Cover navigations after the production service worker takes control.
+  await expect.poll(()=>memberPage.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:20000}).toBe(true);
   await memberPage.goto(new URL('/gigs/join',target).href);
   await memberPage.getByLabel('4-digit PIN').fill(gig.pin);
   await memberPage.getByRole('button',{name:'Join Gig',exact:true}).click();
@@ -81,7 +80,7 @@ try {
   const attackerPage=await pageFor(attacker);
   const wrong=gig.pin==='0000'?'0001':'0000';
   for(let i=0;i<11;i++){
-      const response=await attackerPage.request.post(new URL('/api/gigs/join?select=nonexistent',target).href,{headers:{Origin:target.origin,Prefer:'tx=rollback',Accept:'application/vnd.pgrst.object+json',...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET?{'x-vercel-protection-bypass':process.env.VERCEL_AUTOMATION_BYPASS_SECRET}:{})},data:{pin:wrong,userId:host.id}});
+      const response=await attackerPage.request.post(new URL('/api/gigs/join?select=nonexistent',target).href,{headers:{Origin:target.origin,Prefer:'tx=rollback',Accept:'application/vnd.pgrst.object+json'},data:{pin:wrong,userId:host.id}});
     assert.equal(response.status(),i<10?400:429);
   }
   console.log('PASS hosted admission: forged identity/rollback headers cannot evade committed rate limit');
