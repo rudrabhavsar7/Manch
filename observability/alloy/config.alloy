@@ -1,0 +1,56 @@
+logging {
+  level = "warn"
+}
+
+local.file_match "manch" {
+  path_targets = [{ "__path__" = "/var/log/manch/manch.jsonl", "service_name" = "manch" }]
+}
+
+loki.source.file "manch" {
+  targets    = local.file_match.manch.targets
+  forward_to = [loki.process.manch.receiver]
+}
+
+loki.process "manch" {
+  forward_to = [loki.write.local.receiver]
+
+  // The launcher validates values and reconstructs this file. Reject unrelated or malformed lines here too.
+  stage.json {
+    drop_malformed = true
+    expressions = {
+      accepted = "schemaVersion == `1` && service == 'manch' && contains(['info', 'warn', 'error'], level) && contains(['development', 'staging', 'production', 'test', 'unknown'], environment) && contains(['app.started', 'http.request.completed', 'sync.transport.error', 'sync.message.rejected'], event)",
+      time = "time",
+      level = "level",
+      environment = "environment",
+      safe_record = "to_string({schemaVersion: schemaVersion, time: time, level: level, event: event, service: service, environment: environment, appVersion: appVersion, apiVersion: apiVersion, syncProtocolVersion: syncProtocolVersion, commit: commit, sourceDirty: sourceDirty, requestId: requestId, route: route, method: method, status: status, durationMs: durationMs, outcome: outcome, transport: transport, code: code})",
+    }
+  }
+  stage.labels {
+    values = { accepted = "accepted" }
+  }
+  stage.match {
+    selector = "{accepted!=\"true\"}"
+    action = "drop"
+    drop_counter_reason = "invalid_manch_envelope"
+  }
+  stage.output {
+    source = "safe_record"
+  }
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+    action_on_failure = "skip"
+  }
+  stage.labels {
+    values = { environment = "environment", level = "level" }
+  }
+  stage.label_keep {
+    values = ["service_name", "environment", "level"]
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

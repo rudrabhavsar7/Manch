@@ -25,7 +25,15 @@
     "test:upgrade": "node tooling/verify-upgrade.mjs",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:staging": "node tooling/verify-hosted-staging.mjs",
-    "staging:publish": "node tooling/staging-entry.mjs"
+    "staging:publish": "node tooling/staging-entry.mjs",
+    "version:check": "node tooling/versioning.mjs check",
+    "release:prepare": "node tooling/versioning.mjs prepare",
+    "observability:setup": "node tooling/observability-setup.mjs",
+    "observability:up": "docker compose -f observability/compose.yaml up -d",
+    "observability:stop": "docker compose -f observability/compose.yaml stop",
+    "observability:status": "docker compose -f observability/compose.yaml ps",
+    "dev:observability": "node tooling/logged-next.mjs dev",
+    "start:observability": "node tooling/logged-next.mjs start"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -88,5 +96,6 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.9.3",
     "vitest": "^5.0.1"
-  }
+  },
+  "version": "0.1.0"
 }

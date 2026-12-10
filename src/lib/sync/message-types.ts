@@ -12,7 +12,7 @@ export type SyncMessage = (
   | { type: 'GIG_STATE_RESPONSE'; activeSongId: string | null; songIds: string[]; status: 'live' | 'paused' | 'ended'; timestamp: number }
   | { type: 'PING'; from: string; timestamp: number }
   | { type: 'PONG'; from: string; timestamp: number }
-) & { messageId?: string; senderId?: string; senderSessionId?: string; sequence?: number };
+) & { protocolVersion?: number; messageId?: string; senderId?: string; senderSessionId?: string; sequence?: number };
 
 export type ConnectionStatus = 'connected' | 'connecting' | 'reconnecting' | 'disconnected';
 

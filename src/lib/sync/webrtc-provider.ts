@@ -1,3 +1,4 @@
+import { SYNC_PROTOCOL_VERSION } from '@/lib/version';
 import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } from './message-types';
 import { WebRTCSignaling, SignalMessage } from './signaling';
 import { parseSyncMessage } from './message-validation';
@@ -232,7 +233,7 @@ export class WebRTCProvider implements TransportProvider {
             return;
           }
           if (msg.type === 'PING') {
-            channel.send(JSON.stringify({ type: 'PONG', from: this.userId, timestamp: Date.now() }));
+            channel.send(JSON.stringify({ type: 'PONG', protocolVersion: SYNC_PROTOCOL_VERSION, from: this.userId, timestamp: Date.now() }));
             return;
           }
           
@@ -280,7 +281,7 @@ export class WebRTCProvider implements TransportProvider {
     this.stopHeartbeat();
     this.pingInterval = setInterval(() => {
       if (this.userId) {
-        this.send({ type: 'PING', from: this.userId, timestamp: Date.now() });
+        this.send({ type: 'PING', protocolVersion: SYNC_PROTOCOL_VERSION, from: this.userId, timestamp: Date.now() });
       }
     }, 5000);
   }

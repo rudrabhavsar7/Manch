@@ -1,3 +1,4 @@
+import { SYNC_PROTOCOL_VERSION } from '@/lib/version';
 import { z } from 'zod';
 import type { SyncMessage } from './message-types';
 import type { SignalMessage } from './signaling';
@@ -6,6 +7,7 @@ const id = z.string().min(1).max(128);
 const timestamp = z.number().finite().nonnegative();
 const envelope = {
   timestamp,
+  protocolVersion: z.literal(SYNC_PROTOCOL_VERSION).optional(),
   messageId: id.optional(), senderId: id.optional(), senderSessionId: id.optional(),
   sequence: z.number().int().nonnegative().optional(),
 };
@@ -31,12 +33,12 @@ export function parseSyncMessage(input: unknown): SyncMessage | null {
 }
 
 const signalSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('JOIN'), from: id }),
-  z.object({ type: z.literal('OFFER'), from: id, to: id,
+  z.object({ protocolVersion: z.literal(SYNC_PROTOCOL_VERSION).optional(), type: z.literal('JOIN'), from: id }),
+  z.object({ protocolVersion: z.literal(SYNC_PROTOCOL_VERSION).optional(), type: z.literal('OFFER'), from: id, to: id,
     sdp: z.object({ type: z.literal('offer'), sdp: z.string().max(65536) }) }),
-  z.object({ type: z.literal('ANSWER'), from: id, to: id,
+  z.object({ protocolVersion: z.literal(SYNC_PROTOCOL_VERSION).optional(), type: z.literal('ANSWER'), from: id, to: id,
     sdp: z.object({ type: z.literal('answer'), sdp: z.string().max(65536) }) }),
-  z.object({ type: z.literal('ICE_CANDIDATE'), from: id, to: id,
+  z.object({ protocolVersion: z.literal(SYNC_PROTOCOL_VERSION).optional(), type: z.literal('ICE_CANDIDATE'), from: id, to: id,
     candidate: z.object({ candidate: z.string().max(8192).optional(),
       sdpMid: z.string().max(128).nullable().optional(),
       sdpMLineIndex: z.number().int().nonnegative().nullable().optional(),
