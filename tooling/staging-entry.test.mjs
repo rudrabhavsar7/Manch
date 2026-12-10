@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createStagingEntryConfig} from './staging-entry.mjs';
+import {createStagingEntryConfig,inspectPublishedEntry} from './staging-entry.mjs';
 
 const env={
   STAGING_SUPABASE_PROJECT_REF:'jptintgbtccevxbczfud',PRODUCTION_SUPABASE_PROJECT_REF:'uedphvuuunnaeaopadfz',
@@ -8,6 +8,19 @@ const env={
   VERCEL_ORG_ID:'team_4QqdVVdh1ZYR1Y4BbchmQ30B',
   STAGING_DEPLOYMENT_URL:'https://manch-staging-6x9xmjf7f-rudra-bhavsars-projects.vercel.app',
 };
+test('checks actual deployment readiness instead of trusting a deployment receipt field',async()=>{
+ const entry={id:'dpl_testEntry',name:'manch-staging',readyState:'READY'};
+ const inspected=[];
+ const inspect=async id=>{inspected.push(id);return entry;};
+ assert.deepEqual(await inspectPublishedEntry({deployment:{id:entry.id}},inspect),entry);
+ assert.deepEqual(await inspectPublishedEntry({id:entry.id},inspect),entry);
+ assert.deepEqual(inspected,[entry.id,entry.id]);
+ for(const readyState of [undefined,'BUILDING','ERROR']){
+  await assert.rejects(inspectPublishedEntry({deployment:{id:entry.id}},async()=>({...entry,readyState})),/READY/);
+ }
+ await assert.rejects(inspectPublishedEntry({deployment:{id:entry.id}},async()=>({...entry,id:'dpl_other'})),/identity/);
+ await assert.rejects(inspectPublishedEntry({deployment:{id:entry.id}},async()=>({...entry,name:'manch'})),/project/);
+});
 test('staging entry redirects every path to the immutable deployment without serving app assets',()=>{
   const config=createStagingEntryConfig(env);
   assert.equal(config.framework,null);
