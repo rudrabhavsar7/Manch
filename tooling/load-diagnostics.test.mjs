@@ -1,7 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {instrumentFetch} from './load-diagnostics.mjs';
+import {instrumentFetch,summarizeSocketError,socketTransportLogger,appendSocketDiagnostic} from './load-diagnostics.mjs';
 import {DeliveryTracker} from './staging-load-support.mjs';
+
+test('bounded evidence retains a late failure after routine heartbeat samples fill capacity',()=>{
+ const report={socketDiagnostics:[]};
+ for(let i=0;i<5000;i++)appendSocketDiagnostic(report,{event:'heartbeat',sequence:i});
+ appendSocketDiagnostic(report,{event:'error',reason:'event-limit'});
+ assert.equal(report.socketDiagnostics.length,5000);
+ assert.equal(report.socketDiagnostics[0].sequence,1);
+ assert.equal(report.socketDiagnostics.at(-1).event,'error');
+ assert.equal(report.droppedSocketDiagnostics,1);
+});
+
+test('extracts native nested socket failure and close codes without arbitrary payloads',()=>{
+ const error=new Error('channel error: transport failure',{cause:{error:Object.assign(new Error('Received invalid opcode; private-token'),{code:'UND_ERR_SOCKET'})}});
+ assert.deepEqual(summarizeSocketError(error),{causes:[{name:'Error',reason:'transport-failure'},{},{name:'Error',code:'UND_ERR_SOCKET',reason:'invalid-frame'}]});
+ assert.deepEqual(summarizeSocketError({code:1006,wasClean:false,reason:'wss://host/?apikey=secret',target:{url:'secret'}}),{causes:[{code:1006,wasClean:false,reason:'unclassified'}]});
+});
+
+test('transport logger ignores URL and payload messages; retains classified errors only',()=>{
+ const samples=[],logger=socketTransportLogger(s=>samples.push(s));
+ logger('transport','connected to wss://host/?apikey=secret');logger('receive','ok realtime:secret',{access_token:'secret'});
+ logger('transport','error',{error:Object.assign(new Error('Received network error or non-101 status code. token=secret'),{code:'ECONNRESET'})});
+ logger('transport','close',{code:1006,wasClean:false,reason:''});
+ assert.equal(samples.length,2);assert.equal(samples[0].causes[1].code,'ECONNRESET');assert.equal(samples[0].causes[1].reason,'network-or-upgrade');
+ assert(!JSON.stringify(samples).includes('secret'));
+ const cycle={message:'Too many messages per second'};cycle.cause=cycle;
+ assert.equal(summarizeSocketError(cycle).causes.length,1);
+ assert.equal(summarizeSocketError(cycle).causes[0].reason,'event-limit');
+});
+
+test('Playwright network failure diagnostics contain no credential-bearing call log',()=>{
+ const error=new Error('apiRequestContext.get: read ECONNRESET\nCall log:\n - x-vercel-protection-bypass: fake-sensitive-key');
+ assert.deepEqual(summarizeSocketError(error),{causes:[{name:'Error',reason:'connection-reset'}]});
+ assert(!JSON.stringify(summarizeSocketError(error)).includes('fake-sensitive-key'));
+});
 
 test('records upstream timing and request IDs without credentials or query data',async()=>{
  let clock=100;const samples=[];

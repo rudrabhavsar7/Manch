@@ -12,7 +12,7 @@ import {createServerClient} from '@supabase/ssr';
 import {chromium,expect} from '@playwright/test';
 import {prepareDeploymentAccess} from './deployment-access.mjs';
 import {validateTarget,summarize,DeliveryTracker} from './staging-load-support.mjs';
-import {instrumentFetch} from './load-diagnostics.mjs';
+import {instrumentFetch,summarizeSocketError,socketTransportLogger,appendSocketDiagnostic} from './load-diagnostics.mjs';
 import {closeFixtureTransports} from './staging-fixture-lifecycle.mjs';
 
 const ref=process.env.STAGING_SUPABASE_PROJECT_REF;
@@ -43,6 +43,11 @@ report.fixtureLifecycleSourceSha256=createHash('sha256').update(fs.readFileSync(
 const writeReport=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 const log=(event,data={})=>{console.log(JSON.stringify({time:new Date().toISOString(),event,...data}));writeReport();};
 const people=[],gigs=[],channelEvents=[],authTimes=[],admissionTimes=[],subscribeTimes=[];
+report.socketDiagnostics=[];
+report.diagnosticsSourceSha256=createHash('sha256').update(fs.readFileSync('tooling/load-diagnostics.mjs')).digest('hex');
+function socketSample(gig,participant,sample){
+ appendSocketDiagnostic(report,{at:new Date().toISOString(),gig,participant,...sample});
+}
 const inputTimes=new WeakMap();
 let browser,stopping=false,timer,metricsTimer,probeTimer,currentTracker,metricsBusy=false;
 function boundedFetch(input,init={}){return fetch(input,{...init,redirect:'error',signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});}
@@ -66,7 +71,7 @@ async function cleanup(){
  stopping=true;if(timer)clearInterval(timer);if(metricsTimer)clearInterval(metricsTimer);if(probeTimer)clearInterval(probeTimer);
  for(const gig of gigs)gig.publisher?.close();
  const errors=[];
- async function attempt(label,fn){try{await fn();}catch(e){errors.push(`${label}: ${e.message}`);}}
+ async function attempt(label,fn){try{await fn();}catch(e){errors.push({label,...summarizeSocketError(e)});}}
  await attempt('sockets',()=>closeFixtureTransports(people));
  if(browser)await attempt('browser',()=>browser.close());
  for(const [table,ids] of [['gigs',manifest.gigs],['setlists',manifest.setlists],['songs',manifest.songs]]){
@@ -91,7 +96,7 @@ async function account(gigIndex,index){
  const user=checked(await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name:`Load ${gigIndex}-${index}`}}),'Create staging account').user;
  manifest.users.push({id:user.id,email,password});save();
  const jar=new Map();
- const client=createServerClient(url,anon,{global:{fetch:measuredFetch},cookies:{getAll:()=>[...jar].map(([name,value])=>({name,value})),setAll:items=>{for(const c of items)jar.set(c.name,c.value);}},auth:{autoRefreshToken:false,persistSession:false}});
+ const client=createServerClient(url,anon,{global:{fetch:measuredFetch},realtime:{logger:socketTransportLogger(sample=>socketSample(gigIndex,index,sample)),heartbeatCallback:(status,latency)=>socketSample(gigIndex,index,{event:'heartbeat',status,...(Number.isFinite(latency)?{latencyMs:latency}:{})})},cookies:{getAll:()=>[...jar].map(([name,value])=>({name,value})),setAll:items=>{for(const c of items)jar.set(c.name,c.value);}},auth:{autoRefreshToken:false,persistSession:false}});
  const loginStart=performance.now();checked(await client.auth.signInWithPassword({email,password}),'Normal password login');authTimes.push(performance.now()-loginStart);
  client.auth.startAutoRefresh();
  const person={id:user.id,client,jar,gigIndex,index,channels:[],statuses:new Map()};people.push(person);
@@ -128,13 +133,14 @@ async function connect(person,gig){
  await Promise.all(['control','sync','signaling'].map(kind=>new Promise((resolve,reject)=>{
   const channel=person.client.channel(`gig-${kind}-${gig.id}`,{config:{private:true,broadcast:{ack:true}}});person.channels.push(channel);
   channel.on('broadcast',{event:kind==='signaling'?'signal':'sync'},({payload})=>currentTracker?.receive(payload.messageId,gig.id,person.id,performance.now()));
+  channel.on('system',{},payload=>socketSample(gig.index,person.index,{event:'system',kind,...summarizeSocketError(payload)}));
   const timeout=setTimeout(()=>reject(new Error('Channel subscribe deadline')),20000);
   channel.subscribe((status,error)=>{
    person.statuses.set(kind,status);
    if(status==='SUBSCRIBED'){clearTimeout(timeout);resolve();}
    else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!stopping&&!person.intentionalDisconnect){
-    channelEvents.push({time:Date.now(),gig:gig.index,participant:person.index,kind,status,message:error?.message});
-    clearTimeout(timeout);reject(new Error(`Channel ${status}: ${error?.message||''}`));
+    channelEvents.push({time:Date.now(),gig:gig.index,participant:person.index,kind,status,...summarizeSocketError(error)});
+    clearTimeout(timeout);reject(new Error(`Channel ${status}`));
    }
   });
  })));
@@ -164,7 +170,7 @@ async function phase(label,active,duration,interval){
  while(performance.now()<deadline&&!stopping){
   const cycle=performance.now();
   const results=await Promise.allSettled(active.map(async gig=>{const t=performance.now();await control(gig);rpcTimes.push(performance.now()-t);}));
-  for(const r of results)if(r.status==='rejected')rpcErrors.push(r.reason.message);
+  for(const r of results)if(r.status==='rejected')rpcErrors.push(summarizeSocketError(r.reason));
   await sleep(Math.max(0,interval-(performance.now()-cycle)));
    if(channelEvents.length>eventsBefore){stopReason='channel-error';break;}
    if(rpcErrors.length){stopReason='publish-error';break;}
@@ -189,7 +195,7 @@ async function fastScrollPhase(){
  let stopReason=null;report.currentPhase={label:'100ms-scroll-input',startedAt:new Date().toISOString(),requestedDurationMs:30000};
  while(performance.now()-start<30000&&!stopping){
   const cycle=performance.now();
-  for(const gig of gigs)tasks.push(control(gig).catch(e=>rpcErrors.push(e.message)));
+  for(const gig of gigs)tasks.push(control(gig).catch(e=>rpcErrors.push(summarizeSocketError(e))));
   await sleep(Math.max(0,100-(performance.now()-cycle)));
   if(channelEvents.length>eventsBefore||rpcErrors.length||currentTracker.overdue(performance.now())||currentTracker.lateCount()){stopReason='scroll-stress-failure';break;}
  }
@@ -203,7 +209,7 @@ async function browserSample(gig){
  const context=await browser.newContext();await prepareDeploymentAccess(context,target);
  await context.addCookies([...person.jar].map(([name,value])=>({name,value,url:target.origin,httpOnly:false,secure:true,sameSite:'Lax'})));
  await context.route('**/*',async route=>{const h=new URL(route.request().url()).hostname;if(h.endsWith('.supabase.co')&&h!==`${ref}.supabase.co`)throw new Error('Non-staging browser backend');await route.continue();});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(summarizeSocketError(e)));
  const events=[];
  page.on('framenavigated',frame=>{if(frame===page.mainFrame())events.push({kind:'navigation',at:Date.now(),path:new URL(frame.url()).pathname});});
  page.on('websocket',socket=>socket.on('framereceived',frame=>{
@@ -259,6 +265,8 @@ try{
   assert.equal(people.length,200,'200 participants required');
   await browserSample(gigs[9]);
   const busy=await phase('10-gigs-1-scroll-per-second',gigs,90000,1000);assertHealthy(busy);
+  if(process.argv.includes('--diagnose-sockets')){report.diagnosticOnly=true;log('socket-diagnostic-complete');}
+  else{
   assertHealthy(await fastScrollPhase());
   // Stop at the first failed capacity gate; never soak a known failing cohort.
   report.soak=await phase('60-minute-soak',gigs,3600000,5000);
@@ -267,8 +275,9 @@ try{
   assert.equal(report.soak.channelErrors,0,'Soak disconnected clients');assert.equal(report.soak.rpcErrors.length,0,'Soak RPC errors');
   assert.equal(report.soak.connected,200,'Soak lost clients');
   }
+  }
  }
-}catch(e){report.errors.push(e.message);log('failed',{message:e.message});process.exitCode=1;}
+}catch(e){const error=summarizeSocketError(e);report.errors.push(error);log('failed',{error});process.exitCode=1;}
 finally{
  report.auth=summarize(authTimes);report.admission=summarize(admissionTimes);report.subscription=summarize(subscribeTimes);report.channelEvents=channelEvents;
  await metrics();await cleanup();report.finishedAt=new Date().toISOString();writeReport();

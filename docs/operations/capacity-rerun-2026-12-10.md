@@ -1,5 +1,7 @@
 # Staging capacity rerun — 10 December 2026
 
+Follow-up: [socket investigation and tested harness fixes](socket-investigation-2026-12-11.md). The original failed run below remains unchanged.
+
 **Release gate: FAIL.** The scroll fixes are deployed to isolated staging. All 200 clients passed the quiet checkpoint, but sustained scrolling produced 21 channel errors across seven sockets. Subsequent reconnects were rejected by the provider's connection limit. The first transport failure's cause remains unresolved. This run does not qualify 200-client production capacity.
 
 Run `1fd79ea9-cc0e-4206-ba37-8531978917c1`, 23:15:53–23:28:35 IST. See [aggregate evidence](capacity-rerun-2026-12-10.json) and [original baseline](capacity.md).
