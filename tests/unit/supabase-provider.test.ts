@@ -154,6 +154,19 @@ describe('SupabaseRealtimeProvider', () => {
     expect(mockSupabase.rpc).toHaveBeenCalledWith('broadcast_gig_control', {p_gig_id:'gig-1',p_message:{type:'SONG_CHANGE',songId:'song-1',timestamp:123}});
   });
 
+  it('coalesces delayed scroll RPCs while song changes publish immediately', async () => {
+    let release!: (value: {error:null})=>void;
+    const provider = new SupabaseRealtimeProvider();
+    await provider.connect('gig-1','user-1',true);
+    mockSupabase.rpc.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+    const first=provider.send({type:'SCROLL_SYNC',position:1,percentage:.1,timestamp:1});
+    const obsolete=provider.send({type:'SCROLL_SYNC',position:2,percentage:.2,timestamp:2});
+    await provider.send({type:'SONG_CHANGE',songId:'next',timestamp:3});
+    expect(mockSupabase.rpc.mock.calls.map((c:any[])=>c[1].p_message.type)).toEqual(['SCROLL_SYNC','SONG_CHANGE']);
+    release({error:null});await Promise.all([first,obsolete]);
+    expect(mockSupabase.rpc).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     { type: 'SONG_CHANGE', songId: 'forged' },
     { type: 'SCROLL_SYNC', position: -1, percentage: 150, timestamp: 123 },
@@ -179,6 +192,14 @@ describe('SupabaseRealtimeProvider', () => {
     onCallback({ payload: { type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 } });
     
     expect(handler).toHaveBeenCalledWith({ type: 'SONG_CHANGE', songId: 'song-1', timestamp: 123 });
+  });
+
+  it('preserves validated scroll chart context on receipt',async()=>{
+    const provider=new SupabaseRealtimeProvider(),handler=vi.fn();provider.onMessage(handler);
+    await provider.connect('gig-1','user-1',false);
+    const message={type:'SCROLL_SYNC',songId:'chart-1',position:100,percentage:.2,timestamp:123};
+    mockChannel.on.mock.calls[0][2]({payload:message});
+    expect(handler).toHaveBeenCalledWith(message);
   });
 
   it('stays idle without broadcasting application heartbeats', async () => {

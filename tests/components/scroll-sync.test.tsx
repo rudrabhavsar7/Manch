@@ -41,6 +41,7 @@ describe('Scroll Sync in SongDisplay', () => {
     expect(sendMock).toHaveBeenCalledTimes(1);
     expect(sendMock).toHaveBeenCalledWith({
       type: 'SCROLL_SYNC',
+      songId:mockSong.id,
       position: 250,
       percentage: 0.5,
       timestamp: expect.any(Number)

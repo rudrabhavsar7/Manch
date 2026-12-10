@@ -37,6 +37,8 @@ Hosted CI exposed a service-worker navigation that bypassed Playwright's injecte
 
 Complete the staging delivery/rollback acceptance record and review historical production data read-only before a separately reviewed production release workflow is introduced. The 10-gig/200-client capacity benchmark, email delivery, reliability work, observability, backup/restore exercises, and remaining P1/P2 roadmap are not completed by this P0 patch. Budget remains undecided. Production is not certified as remediated by staging verification.
 
+Capacity follow-up on 10 December reached 200 authenticated staging connections. The soak failed its delivery cutoff after 140.5 seconds; launch capacity remains unqualified. All synthetic fixtures were cleaned. See [measured results and bottlenecks](capacity.md).
+
 Five moderate dependency advisories remain under a dated [triage record](dependency-triage.md). No high/critical production dependency advisory remains in the branch scan.
 
 See [release operations](releasing.md), [local staging commands](../../CONTRIBUTING.md#disposable-local-staging-powershell), and the [full roadmap](../superpowers/plans/2026-12-09-production-readiness.md).

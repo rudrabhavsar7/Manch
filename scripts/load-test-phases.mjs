@@ -2,7 +2,9 @@ import { chromium } from '@playwright/test';
 import { performance } from 'perf_hooks';
 import { seedLoadTestDatabase, getMusicianEmails, HOST_EMAIL, TEST_PASSWORD, TEST_PIN, TEST_GIG_ID } from './load-test-seed.mjs';
 
-const BASE_URL = process.env.BASE_URL || 'https://manch-live.vercel.app';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3100';
+const loadTarget = new URL(BASE_URL);
+if (loadTarget.protocol !== 'http:' || !['localhost','127.0.0.1'].includes(loadTarget.hostname) || loadTarget.port !== '3100') throw new Error('Only disposable local frontend on port 3100 is allowed');
 const NUM = parseInt(process.env.NUM_MUSICIANS || '5', 10);
 const CONCURRENCY = parseInt(process.env.CONCURRENCY || '4', 10);
 

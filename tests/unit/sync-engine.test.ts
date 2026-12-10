@@ -161,6 +161,21 @@ describe('SyncEngine', () => {
     vi.useRealTimers();
   });
 
+  it('does not replay an old gig publish failure into a new connection', async () => {
+    vi.useFakeTimers();
+    try {
+      let reject!: (error:Error)=>void;
+      supabase.send.mockImplementationOnce(()=>new Promise<void>((_,fail)=>{reject=fail;}));
+      await engine.connect('old-gig','user-1',true);
+      engine.send({type:'SONG_CHANGE',songId:'old-song',timestamp:100});
+      engine.disconnect();
+      await engine.connect('new-gig','user-1',true);
+      reject(new Error('late failure'));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(supabase.send).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('keeps the newest queued state when acknowledgements fail out of order', async () => {
     vi.useFakeTimers();
     await engine.connect('gig-1', 'user-1', true);

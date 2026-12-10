@@ -82,17 +82,20 @@ export function useSync() {
     engineRef.current.onMessage((msg: SyncMessage) => {
       switch (msg.type) {
         case 'SCROLL_SYNC':
+          if(msg.songId && msg.songId!==useGigStore.getState().activeSongId) break;
           if (acceptLatest('scroll', msg) === null) break;
           setScrollPosition({ position: msg.position, percentage: msg.percentage });
           break;
         case 'SONG_CHANGE':
           if (acceptLatest('active-song', msg) === null) break;
+          acceptLatest('scroll',msg);
           setActiveSongId(msg.songId);
           break;
         case 'SETLIST_UPDATE':
           {
             const generation = acceptLatest('setlist', msg);
             if (generation === null) break;
+            acceptLatest('scroll',msg);
             syncSongs(msg.songIds, msg.setlistId, generation);
           }
           break;
@@ -118,7 +121,10 @@ export function useSync() {
           }
           break;
         case 'GIG_STATE_RESPONSE':
-          if (acceptLatest('active-song', msg) !== null) setActiveSongId(msg.activeSongId);
+          if (acceptLatest('active-song', msg) !== null) {
+            acceptLatest('scroll',msg);
+            setActiveSongId(msg.activeSongId);
+          }
           if (acceptLatest('gig-status', msg) !== null) setStatus(msg.status);
           {
             const generation = acceptLatest('setlist', msg);
