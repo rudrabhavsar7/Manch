@@ -1,5 +1,7 @@
 # Staging capacity — 10 December 2026
 
+**Follow-up:** Scroll fixes were deployed and a new 200-client run completed later the same day. The quiet gate passed, but sustained scrolling failed channel stability and provider logs confirmed connection-limit reconnect rejections. Capacity remains unqualified. See the [rerun report](capacity-rerun-2026-12-10.md); the original baseline below remains unchanged.
+
 **Release gate: FAIL.** Ten isolated gigs reached 20 authenticated participants each (200 concurrent sockets, 600 private channel subscriptions). The 60-minute soak stopped after 140.5 seconds because a control delivery remained unobserved at the phase cutoff. This does not establish permanent message loss. Do not advertise the benchmark as supported production capacity.
 
 Run: 21:19–21:36 IST. [Machine-readable evidence](capacity-2026-12-10.json). Feature branch: `codex/staging-capacity`.
