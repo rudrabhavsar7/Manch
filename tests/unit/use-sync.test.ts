@@ -83,6 +83,29 @@ describe('useSync', () => {
     expect(useGigStore.getState().activeSongId).toBe('song-new');
   });
 
+  it.each([false,true])('ignores a delayed old-chart scroll after a song change, sequenced=%s',async sequenced=>{
+    const {result}=renderHook(()=>useSync());
+    await act(async()=>{await result.current.connect('gig-1','user-1',false);});
+    const version=(sequence:number,timestamp:number)=>sequenced?{senderId:'host',senderSessionId:'session',sequence,timestamp}:{timestamp};
+    act(()=>{
+      (global as any).triggerMessage({type:'SONG_CHANGE',songId:'next',...version(3,100)});
+      (global as any).triggerMessage({type:'SCROLL_SYNC',position:500,percentage:.5,...version(2,sequenced?200:50)});
+    });
+    expect(useGigStore.getState().scrollPosition).toBeNull();
+    act(()=>{(global as any).triggerMessage({type:'SCROLL_SYNC',position:100,percentage:.1,...version(4,150)});});
+    expect(useGigStore.getState().scrollPosition).toEqual({position:100,percentage:.1});
+  });
+
+  it('ignores an old-chart scroll from a different controller',async()=>{
+    const {result}=renderHook(()=>useSync());
+    await act(async()=>{await result.current.connect('gig-1','user-1',false);});
+    act(()=>{
+      (global as any).triggerMessage({type:'SONG_CHANGE',songId:'new-chart',timestamp:100,senderId:'coadmin',sequence:1});
+      (global as any).triggerMessage({type:'SCROLL_SYNC',songId:'old-chart',position:500,percentage:.5,timestamp:10000,senderId:'host',sequence:20});
+    });
+    expect(useGigStore.getState().scrollPosition).toBeNull();
+  });
+
   it('orders authority updates per sender sequence instead of cross-device clocks', async () => {
     const { result } = renderHook(() => useSync());
     await act(async () => {

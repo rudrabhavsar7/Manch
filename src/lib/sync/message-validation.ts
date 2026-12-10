@@ -14,7 +14,7 @@ const status = z.enum(['live', 'paused', 'ended']);
 const schema = z.discriminatedUnion('type', [
   z.object({ ...envelope, type: z.literal('SONG_CHANGE'), songId: id }),
   z.object({ ...envelope, type: z.literal('PHOTO_ROTATION_SAVED'), photoId: id, rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]) }),
-  z.object({ ...envelope, type: z.literal('SCROLL_SYNC'), position: z.number().finite().nonnegative(), percentage: z.number().min(0).max(100) }),
+  z.object({ ...envelope, type: z.literal('SCROLL_SYNC'), songId:id.optional(), position: z.number().finite().nonnegative(), percentage: z.number().min(0).max(100) }),
   z.object({ ...envelope, type: z.literal('SETLIST_UPDATE'), songIds: songs, setlistId: id }),
   z.object({ ...envelope, type: z.literal('MEMBER_ROLE'), userId: id, role: z.enum(['co-admin', 'musician']) }),
   z.object({ ...envelope, type: z.literal('MEMBER_JOIN'), userId: id, role: z.enum(['admin', 'co-admin', 'musician']).optional() }),

@@ -65,11 +65,12 @@ export function SongDisplay({ song, isAdmin, send, photos = [], songs = [], onSo
     const percentage = el.scrollTop / maxScroll;
     send({
       type: 'SCROLL_SYNC',
+      songId: song?.id,
       position: el.scrollTop,
       percentage,
       timestamp: Date.now(),
     });
-  }, 100), [isAdmin, send]);
+  }, 100), [isAdmin, send, song?.id]);
 
   const handleScroll = useCallback(() => {
     if (scrollRef.current) {

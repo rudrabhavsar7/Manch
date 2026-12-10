@@ -116,12 +116,15 @@ export class SyncEngine {
   }
 
   private sendOn(transport: TransportProvider, message: SyncMessage) {
+    const session=this.senderSessionId;
     try {
       const result = transport.send(message);
       if (result && typeof result.then === 'function') {
         void result.then(() => {
-          if (transport.type === 'supabase') this.supabaseRetryDelay = 250;
-        }).catch(error => this.handleSendFailure(transport, message, error));
+          if (session===this.senderSessionId && transport.type === 'supabase') this.supabaseRetryDelay = 250;
+        }).catch(error => {
+          if(this.enabled && session===this.senderSessionId) this.handleSendFailure(transport,message,error);
+        });
       }
     } catch (error) {
       this.handleSendFailure(transport, message, error);

@@ -1,6 +1,11 @@
 import { Client } from 'pg';
 
-const DB_CONNECTION = process.env.DATABASE_URL || 'postgresql://postgres:xLWcBNrftny696st@db.uedphvuuunnaeaopadfz.supabase.co:5432/postgres';
+const DB_CONNECTION = process.env.DATABASE_URL;
+let database;
+try { database = new URL(DB_CONNECTION); } catch { throw new Error('Explicit disposable local database required'); }
+if (process.env.MANCH_E2E_RESET !== 'local-disposable' || !['postgres:','postgresql:'].includes(database.protocol) || database.search || !['localhost','127.0.0.1'].includes(database.hostname) || database.port !== '54322') {
+  throw new Error('Only disposable local database on port 54322 is allowed');
+}
 export const TEST_GIG_ID = '30000000-0000-0000-0000-000000000099';
 export const TEST_SETLIST_ID = '20000000-0000-0000-0000-000000000099';
 export const TEST_PIN = '7788';

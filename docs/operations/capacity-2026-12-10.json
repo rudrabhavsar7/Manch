@@ -1,0 +1,458 @@
+{
+  "run": "7c3c9edb-f7c8-49ed-88c8-74c4842f1b7d",
+  "startedAt": "2026-12-10T15:49:43.512Z",
+  "target": "https://manch-staging-3rh6vhmp5-rudra-bhavsars-projects.vercel.app",
+  "ref": "jptintgbtccevxbczfud",
+  "methodology": "200 real password-authenticated users; three private SDK channels each. Browser samples replace SDK sockets. No WebRTC mesh emulation.",
+  "proposedGates": {
+    "joinP95Ms": 5000,
+    "cloudP95Ms": 2000,
+    "recoveryMs": 15000
+  },
+  "stages": [
+    {
+      "label": "quiet-1-gigs",
+      "gigs": 1,
+      "clients": 20,
+      "durationMs": 33037.872899999995,
+      "connected": 20,
+      "rpc": {
+        "count": 6,
+        "min": 80.56880000000092,
+        "p50": 105.57110000000102,
+        "p95": 127.09810000000289,
+        "p99": 127.09810000000289,
+        "max": 127.09810000000289
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 6,
+        "expected": 120,
+        "received": 120,
+        "missing": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 120,
+          "min": 75.65540000000328,
+          "p50": 105.12190000001283,
+          "p95": 116.89700000000448,
+          "p99": 127.37290000000212,
+          "max": 127.4253999999928
+        }
+      }
+    },
+    {
+      "label": "quiet-5-gigs",
+      "gigs": 5,
+      "clients": 100,
+      "durationMs": 33031.7451,
+      "connected": 100,
+      "rpc": {
+        "count": 30,
+        "min": 83.29389999998966,
+        "p50": 100.93090000003576,
+        "p95": 248.12959999998566,
+        "p99": 269.2521999999881,
+        "max": 269.2521999999881
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 30,
+        "expected": 600,
+        "received": 600,
+        "missing": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 600,
+          "min": 80.6192999999621,
+          "p50": 98.92999999999302,
+          "p95": 247.40639999997802,
+          "p99": 282.63749999995343,
+          "max": 510.5127999999677
+        }
+      }
+    },
+    {
+      "label": "quiet-10-gigs",
+      "gigs": 10,
+      "clients": 200,
+      "durationMs": 33036.283000000054,
+      "connected": 200,
+      "rpc": {
+        "count": 60,
+        "min": 85.12890000001062,
+        "p50": 114.19030000001658,
+        "p95": 316.20079999999143,
+        "p99": 341.44329999992624,
+        "max": 341.44329999992624
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 60,
+        "expected": 1200,
+        "received": 1200,
+        "missing": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 1200,
+          "min": 79.63359999994282,
+          "p50": 112.25619999994524,
+          "p95": 313.7146000000648,
+          "p99": 323.81629999994766,
+          "max": 330.83889999997336
+        }
+      }
+    },
+    {
+      "label": "10-gigs-1-scroll-per-second",
+      "gigs": 10,
+      "clients": 200,
+      "durationMs": 33828.20130000007,
+      "connected": 200,
+      "rpc": {
+        "count": 270,
+        "min": 39.379700000048615,
+        "p50": 99.79099999996834,
+        "p95": 564.0871000000043,
+        "p99": 4314.440399999963,
+        "max": 4491.3902000000235
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 270,
+        "expected": 5400,
+        "received": 5400,
+        "missing": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 5400,
+          "min": 34.53449999995064,
+          "p50": 98.06489999999758,
+          "p95": 561.6970000000438,
+          "p99": 4430.514099999913,
+          "max": 4435.185000000056
+        }
+      }
+    },
+    {
+      "label": "60-minute-soak",
+      "gigs": 10,
+      "clients": 200,
+      "durationMs": 140520.48010000004,
+      "connected": 200,
+      "rpc": {
+        "count": 270,
+        "min": 56.818100000033155,
+        "p50": 115.90110000001732,
+        "p95": 796.6971999999369,
+        "p99": 7370.7825000000885,
+        "max": 7372.035000000033
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 270,
+        "expected": 5400,
+        "received": 5399,
+        "missing": 1,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 5399,
+          "min": 55.620699999970384,
+          "p50": 115.83189999999013,
+          "p95": 775.516900000046,
+          "p99": 7328.805099999998,
+          "max": 7372.242599999998
+        }
+      }
+    }
+  ],
+  "errors": [
+    "Soak ended early"
+  ],
+  "cleanup": {
+    "residue": {
+      "gigs": 0,
+      "setlists": 0,
+      "songs": 0,
+      "users": 0
+    },
+    "errors": [],
+    "accounts": 200
+  },
+  "browser": {
+    "gig": 9,
+    "readyMs": 3992.7675000000745,
+    "cloudRenderMs": 84.37730000005104,
+    "errors": []
+  },
+  "recovery": {
+    "reconnectMs": 218.0807000000059,
+    "delivery": {
+      "messages": 1,
+      "expected": 20,
+      "received": 20,
+      "missing": 0,
+      "crossGig": 0,
+      "duplicates": 0,
+      "latency": {
+        "count": 20,
+        "min": 68.9033999999956,
+        "p50": 73.75169999999343,
+        "p95": 75.0735999999888,
+        "p99": 75.12309999999707,
+        "max": 75.12309999999707
+      }
+    }
+  },
+  "soak": {
+    "label": "60-minute-soak",
+    "gigs": 10,
+    "clients": 200,
+    "durationMs": 140520.48010000004,
+    "connected": 200,
+    "rpc": {
+      "count": 270,
+      "min": 56.818100000033155,
+      "p50": 115.90110000001732,
+      "p95": 796.6971999999369,
+      "p99": 7370.7825000000885,
+      "max": 7372.035000000033
+    },
+    "rpcErrors": [],
+    "channelErrors": 0,
+    "delivery": {
+      "messages": 270,
+      "expected": 5400,
+      "received": 5399,
+      "missing": 1,
+      "crossGig": 0,
+      "duplicates": 0,
+      "latency": {
+        "count": 5399,
+        "min": 55.620699999970384,
+        "p50": 115.83189999999013,
+        "p95": 775.516900000046,
+        "p99": 7328.805099999998,
+        "max": 7372.242599999998
+      }
+    }
+  },
+  "auth": {
+    "count": 200,
+    "min": 111.38199999998324,
+    "p50": 138.14869999996154,
+    "p95": 172.82510000000184,
+    "p99": 200.5662000000002,
+    "max": 418.5541999999987
+  },
+  "admission": {
+    "count": 190,
+    "min": 104.52460000000428,
+    "p50": 150.21099999998114,
+    "p95": 846.8719999999739,
+    "p99": 2586.574500000017,
+    "max": 5447.490800000029
+  },
+  "subscription": {
+    "count": 203,
+    "min": 59.17439999995986,
+    "p50": 92.31109999999171,
+    "p95": 194.43460000003688,
+    "p99": 258.75380000000587,
+    "max": 419.1891999999998
+  },
+  "channelEvents": [],
+  "finishedAt": "2026-12-10T16:06:09.046Z",
+  "generatorSummary": {
+    "samples": 178,
+    "peakRssMiB": 203.16796875,
+    "cpuPercent": {
+      "count": 178,
+      "min": 0,
+      "p50": 1.258382223813077,
+      "p95": 3.7138126395899618,
+      "p99": 4.975068811295621,
+      "max": 5.6059914122994385
+    },
+    "maxEventLoopP99Ms": 35.553279,
+    "scope": "Primary Node process only; browser subprocess memory and whole-machine CPU not measured."
+  },
+  "browserSamples": [
+    {
+      "time": "2026-12-10T15:51:19.499Z",
+      "event": "browser",
+      "gig": 0,
+      "readyMs": 4465.275299999994,
+      "cloudRenderMs": 150.30410000000848,
+      "errors": []
+    },
+    {
+      "time": "2026-12-10T16:01:42.646Z",
+      "event": "browser",
+      "gig": 9,
+      "readyMs": 3992.7675000000745,
+      "cloudRenderMs": 84.37730000005104,
+      "errors": []
+    }
+  ],
+  "infrastructure": {
+    "snapshots": 16,
+    "peakBackends": 20,
+    "peakCpuNonIdlePercent": 25.705657845083074,
+    "peakIoWaitPercent": 19.141886507568525,
+    "minAvailableMemoryBytes": 150753280,
+    "memoryTotalBytes": 426196992,
+    "maxPoolWaiting": 0,
+    "deadlockDelta": 0,
+    "note": "Sampled infrastructure counters; not query latency p95. CPU non-idle includes I/O wait. Some scrapes repeat cached counters."
+  },
+  "gatewayTiming": {
+    "result": [
+      {
+        "errors": 0,
+        "minute": "2026-12-10T15:50:00",
+        "origin_max": 37,
+        "origin_p95": 37,
+        "requests": 4,
+        "timed": 4
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T15:51:00",
+        "origin_max": 32,
+        "origin_p95": 32,
+        "requests": 4,
+        "timed": 4
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T15:55:00",
+        "origin_max": 174,
+        "origin_p95": 170,
+        "requests": 30,
+        "timed": 30
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T16:01:00",
+        "origin_max": 246,
+        "origin_p95": 122,
+        "requests": 230,
+        "timed": 230
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T16:02:00",
+        "origin_max": 4452,
+        "origin_p95": 4241,
+        "requests": 188,
+        "timed": 188
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T16:03:00",
+        "origin_max": 177,
+        "origin_p95": 40,
+        "requests": 120,
+        "timed": 120
+      },
+      {
+        "errors": 0,
+        "minute": "2026-12-10T16:04:00",
+        "origin_max": 236,
+        "origin_p95": 228,
+        "requests": 60,
+        "timed": 60
+      }
+    ]
+  },
+  "databaseStatistics": {
+    "scope": "Cumulative statistics; includes pre-existing acceptance calls. Not query p95.",
+    "rows": [
+      {
+        "calls": 659,
+        "min_exec_time": 0.267468,
+        "max_exec_time": 913.457177,
+        "mean_exec_time": 14.8779305933232,
+        "stddev_exec_time": 71.2111082641132,
+        "total_exec_time": 9804.55626099999,
+        "rows": 659
+      },
+      {
+        "calls": 1,
+        "min_exec_time": 0.508909,
+        "max_exec_time": 0.508909,
+        "mean_exec_time": 0.508909,
+        "stddev_exec_time": 0,
+        "total_exec_time": 0.508909,
+        "rows": 0
+      },
+      {
+        "calls": 1,
+        "min_exec_time": 0.088257,
+        "max_exec_time": 0.088257,
+        "mean_exec_time": 0.088257,
+        "stddev_exec_time": 0,
+        "total_exec_time": 0.088257,
+        "rows": 0
+      },
+      {
+        "calls": 1,
+        "min_exec_time": 0.074504,
+        "max_exec_time": 0.074504,
+        "mean_exec_time": 0.074504,
+        "stddev_exec_time": 0,
+        "total_exec_time": 0.074504,
+        "rows": 0
+      }
+    ]
+  },
+  "companion": {
+    "run": "7c3c9edb-f7c8-49ed-88c8-74c4842f1b7d",
+    "startedAt": "2026-12-10T16:04:56.732Z",
+    "method": "10 existing hosts publish control RPCs without additional Realtime sockets; active primary harness tracks 200 subscribers and loss canaries.",
+    "requestedIntervalMs": 1000,
+    "maximumDurationMs": 90000,
+    "rpcErrors": [],
+    "stopReason": "Primary 200-client benchmark must be active",
+    "finishedAt": "2026-12-10T16:04:56.734Z",
+    "rpc": {
+      "count": 0,
+      "min": null,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    }
+  },
+  "verdict": "FAIL: 200 connections reached; delivery cutoff missed and 60-minute soak incomplete",
+  "source": {
+    "stagingCommit": "5fa22c56d010922a841ba60f52c78627ba37aafe",
+    "stagingDeployment": "dpl_772HaWZMjjMbZ9zQjhhUEumNvTzr",
+    "productionCommit": "5e9f0e9014fefb52f322c15dae0688540bc5116c",
+    "productionDeployment": "dpl_2u3FHRuxGaGzqu2aLW5EN54AGLrg"
+  },
+  "effectiveLimits": {
+    "connections": 200,
+    "eventsPerSecond": 100,
+    "channelJoinsPerSecond": 100,
+    "bytesPerSecond": 100000,
+    "realtimeAuthorizationPool": 2
+  },
+  "caveats": [
+    "No full 200-browser, WebRTC mesh, simultaneous join wave, low-end mobile or leader-loss test.",
+    "Missing means not observed at phase cutoff; permanent loss not established.",
+    "No provider rate-limit rejection/disconnect observed; quota incompatibility is a separate configured-capacity finding.",
+    "One-minute gateway logs are aggregate correlations, not per-request trace attribution."
+  ]
+}

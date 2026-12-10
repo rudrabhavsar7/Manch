@@ -3,6 +3,7 @@ import { SyncMessage, ConnectionStatus, TransportProvider, isAuthorityMessage } 
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { parseSyncMessage } from './message-validation';
 import type { Json } from '@/types/database';
+import { ScrollPublisher } from './scroll-publisher';
 
 export class SupabaseRealtimeProvider implements TransportProvider {
   type = 'supabase' as const;
@@ -11,6 +12,7 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   private userId: string | null = null;
   private isHost: boolean = false;
   private client: ReturnType<typeof createClient> | null = null;
+  private scrollPublisher: ScrollPublisher | null = null;
   
   private controlChannel: RealtimeChannel | null = null;
   private memberChannel: RealtimeChannel | null = null;
@@ -37,6 +39,11 @@ export class SupabaseRealtimeProvider implements TransportProvider {
     try {
       const supabase = createClient();
       this.client = supabase;
+      this.scrollPublisher?.close();
+      this.scrollPublisher = new ScrollPublisher(async message => {
+        const {error} = await supabase.rpc('broadcast_gig_control',{p_gig_id:gigId,p_message:message as unknown as Json});
+        if(error) throw Object.assign(new Error('Control publish failed'),{retryable:error.code!=='42501'});
+      });
       const config = { private: true, broadcast: { ack: true } } as const;
       const controlChannel = supabase.channel(`gig-control-${gigId}`, { config });
       const memberChannel = supabase.channel(`gig-sync-${gigId}`, { config });
@@ -60,6 +67,8 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   }
 
   disconnect(): void {
+    this.scrollPublisher?.close();
+    this.scrollPublisher = null;
     const channels = new Set([this.controlChannel, this.memberChannel]);
     this.controlChannel = null;
     this.memberChannel = null;
@@ -74,6 +83,8 @@ export class SupabaseRealtimeProvider implements TransportProvider {
   async send(message: SyncMessage): Promise<void> {
     if (this.status !== 'connected' || !this.client) return;
     if (isAuthorityMessage(message)) {
+      if(message.type==='SCROLL_SYNC' && this.scrollPublisher) return this.scrollPublisher.send(message);
+      if(message.type==='SONG_CHANGE' || message.type==='SETLIST_UPDATE') this.scrollPublisher?.discardBefore(message);
       const { error } = await this.client.rpc('broadcast_gig_control', {
         p_gig_id: this.gigId!, p_message: message as unknown as Json,
       });
