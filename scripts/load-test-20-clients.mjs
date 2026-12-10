@@ -40,7 +40,7 @@ export function printSummaryReport(metrics) {
 
   const getStatus = (stats, target) => {
     if (stats.count === 0) return 'SKIPPED';
-    return stats.p95 < target ? '✅ PASS' : '⚠️ WARN';
+    return stats.p95 < target ? 'PASS PASS' : 'WARNING WARN';
   };
 
   const loginStatus = getStatus(loginStats, 3000);
@@ -49,7 +49,7 @@ export function printSummaryReport(metrics) {
   const transposeStatus = getStatus(transposeStats, 2000);
 
   console.log(`\n======================================================`);
-  console.log(`📊 20-BROWSER LOAD TEST PERFORMANCE REPORT`);
+  console.log(`Metrics 20-BROWSER LOAD TEST PERFORMANCE REPORT`);
   console.log(`======================================================`);
   console.table([
     { Metric: 'Parallel Login (20 clients)', 'p50 (ms)': loginStats.count ? loginStats.p50 : 'N/A', 'p95 (ms)': loginStats.count ? loginStats.p95 : 'N/A', 'Max (ms)': loginStats.count ? loginStats.max : 'N/A', Target: '< 3000ms', Status: loginStatus },
@@ -77,7 +77,7 @@ export function printSummaryReport(metrics) {
 
 export async function run() {
   console.log(`\n======================================================`);
-  console.log(`🚀 STARTING 20-BROWSER REAL-TIME LOAD TEST (MANCH)`);
+  console.log(`Launch STARTING 20-BROWSER REAL-TIME LOAD TEST (MANCH)`);
   console.log(`Target: ${BASE_URL}`);
   console.log(`Clients: 1 Host + ${NUM_MUSICIANS} Musicians = ${1 + NUM_MUSICIANS} Total`);
   console.log(`======================================================\n`);

@@ -2,6 +2,10 @@
 
 Real-time setlist sync for musicians. Manch is an installable PWA that keeps a band on the same song during live performances.
 
+## Coding agents
+
+Start with [AGENTS.md](AGENTS.md), the [architecture map](docs/architecture.md), and [safety activation](docs/operations/agent-safety.md). Shared skills and safeguards live in `.agents/`; client-specific files are generated adapters. Run `pnpm agents:setup`, then review/trust hooks in your client. `pnpm agents:check` and `pnpm test:agents` verify policy and configuration. Production database mutations are prohibited; disruptive operations stop for owner review.
+
 ## Features
 
 - **Song Library** — manage lyrics and chords with column-aligned chords above lyrics

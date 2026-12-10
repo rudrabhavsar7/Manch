@@ -1,0 +1,9 @@
+{
+  "productionSupabaseRef": "uedphvuuunnaeaopadfz",
+  "productionVercelProject": "prj_A9tVaQahTH4aVmwHQewlD2H4SqGz",
+  "stagingSupabaseRef": "jptintgbtccevxbczfud",
+  "stagingVercelProject": "prj_es3uCLPZdbVSuY2scmBC3N0euhHh",
+  "productionDatabaseWrites": "deny",
+  "disruptiveOperations": "owner-review",
+  "approvalBypass": false
+}

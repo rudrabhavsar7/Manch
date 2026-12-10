@@ -87,7 +87,7 @@
 
 ```
 ┌─────────────────────────────────────────┐
-│ [≡]  Gig Name              PIN:1234 [⚡]│  ← thin top bar (48px)
+│ [≡]  Gig Name              PIN:1234 [Performance]│  ← thin top bar (48px)
 ├────────┬────────────────────────────────┤
 │SETLIST │                                │
 │        │  Song Title                    │

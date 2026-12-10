@@ -193,7 +193,7 @@ async function sleep(ms) {
 
 async function run() {
   console.log(`\n======================================================`);
-  console.log(`🚀 STARTING 20-BROWSER REAL-TIME LOAD TEST (MANCH)`);
+  console.log(`Launch STARTING 20-BROWSER REAL-TIME LOAD TEST (MANCH)`);
   console.log(`Target: ${BASE_URL}`);
   console.log(`Clients: 1 Host + ${NUM_MUSICIANS} Musicians = 20 Total`);
   console.log(`======================================================\n`);
@@ -363,13 +363,13 @@ function printSummaryReport(metrics) {
   const transposeStats = calculateStats(metrics.transposeSyncTimes);
 
   console.log(`\n======================================================`);
-  console.log(`📊 20-BROWSER LOAD TEST PERFORMANCE REPORT`);
+  console.log(`Metrics 20-BROWSER LOAD TEST PERFORMANCE REPORT`);
   console.log(`======================================================`);
   console.table([
-    { Metric: 'Parallel Login (20 clients)', 'p50 (ms)': loginStats.p50, 'p95 (ms)': loginStats.p95, 'Max (ms)': loginStats.max, Target: '< 3000ms', Status: loginStats.p95 < 3000 ? '✅ PASS' : '⚠️ WARN' },
-    { Metric: 'Parallel Gig Join (19 clients)', 'p50 (ms)': joinStats.p50, 'p95 (ms)': joinStats.p95, 'Max (ms)': joinStats.max, Target: '< 3000ms', Status: joinStats.p95 < 3000 ? '✅ PASS' : '⚠️ WARN' },
-    { Metric: 'Realtime Song Switch Sync', 'p50 (ms)': songSyncStats.p50, 'p95 (ms)': songSyncStats.p95, 'Max (ms)': songSyncStats.max, Target: '< 2000ms', Status: songSyncStats.p95 < 2000 ? '✅ PASS' : '⚠️ WARN' },
-    { Metric: 'Realtime Transpose Sync', 'p50 (ms)': transposeStats.p50, 'p95 (ms)': transposeStats.p95, 'Max (ms)': transposeStats.max, Target: '< 2000ms', Status: transposeStats.p95 < 2000 ? '✅ PASS' : '⚠️ WARN' },
+    { Metric: 'Parallel Login (20 clients)', 'p50 (ms)': loginStats.p50, 'p95 (ms)': loginStats.p95, 'Max (ms)': loginStats.max, Target: '< 3000ms', Status: loginStats.p95 < 3000 ? 'PASS PASS' : 'WARNING WARN' },
+    { Metric: 'Parallel Gig Join (19 clients)', 'p50 (ms)': joinStats.p50, 'p95 (ms)': joinStats.p95, 'Max (ms)': joinStats.max, Target: '< 3000ms', Status: joinStats.p95 < 3000 ? 'PASS PASS' : 'WARNING WARN' },
+    { Metric: 'Realtime Song Switch Sync', 'p50 (ms)': songSyncStats.p50, 'p95 (ms)': songSyncStats.p95, 'Max (ms)': songSyncStats.max, Target: '< 2000ms', Status: songSyncStats.p95 < 2000 ? 'PASS PASS' : 'WARNING WARN' },
+    { Metric: 'Realtime Transpose Sync', 'p50 (ms)': transposeStats.p50, 'p95 (ms)': transposeStats.p95, 'Max (ms)': transposeStats.max, Target: '< 2000ms', Status: transposeStats.p95 < 2000 ? 'PASS PASS' : 'WARNING WARN' },
   ]);
 
   console.log(`\nError Summary: ${metrics.errors.length} errors encountered.`);

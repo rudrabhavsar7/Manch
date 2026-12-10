@@ -38,9 +38,9 @@ test.describe('Debug Signup', () => {
     
     // Check if we're on dashboard
     if (page.url().includes('/dashboard')) {
-      console.log('✅ REDIRECTED TO DASHBOARD');
+      console.log('PASS REDIRECTED TO DASHBOARD');
     } else {
-      console.log('❌ STAYED ON SIGNUP PAGE');
+      console.log('FAIL STAYED ON SIGNUP PAGE');
       // Check button state
       const btnText = await page.locator('button[type="submit"]').textContent();
       console.log('BUTTON TEXT:', btnText);
