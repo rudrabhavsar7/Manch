@@ -1,0 +1,151 @@
+{
+  "run": "874644d9-72ad-4938-94d6-0960a809a6e4",
+  "startedAt": "2026-12-10T18:16:40.844Z",
+  "finishedAt": "2026-12-10T18:24:42.689Z",
+  "target": "https://manch-staging-c7ns2h2gl-rudra-bhavsars-projects.vercel.app",
+  "ref": "jptintgbtccevxbczfud",
+  "publisherSourceSha256": "77e876b6c87776ad57115db90b2f63079514484052e4432d28108dd0b1f3abff",
+  "harnessSourceSha256": "1099694b20c9707276cb1f8d1eb04951b7250d42d7f466926e10df51dd1b37f1",
+  "fixtureLifecycleSourceSha256": "cdd53b7333c74126bb70e21bd762ef5bb034554a38f4b0a15a4045bc1d668deb",
+  "diagnosticsSourceSha256": "67ed8e6200f748199d4c3e50a10e7cbba758068b0e4e46bf8704628f7c021299",
+  "cleanup": {
+    "residue": {
+      "gigs": 0,
+      "setlists": 0,
+      "songs": 0,
+      "users": 0
+    },
+    "errors": [],
+    "accounts": 122
+  },
+  "auth": {
+    "count": 122,
+    "min": 111.40709999995306,
+    "p50": 131.36299999999756,
+    "p95": 160.42480000003707,
+    "p99": 276.7927000000491,
+    "max": 581.9503999999724
+  },
+  "admission": {
+    "count": 114,
+    "min": 96.01569999998901,
+    "p50": 141.6151000000027,
+    "p95": 1608.4703000000009,
+    "p99": 4928.725900000005,
+    "max": 9867.83620000002
+  },
+  "subscription": {
+    "count": 123,
+    "min": 55.163500000024214,
+    "p50": 77.6528999999864,
+    "p95": 113.51110000000335,
+    "p99": 568.3131000000003,
+    "max": 644.9081000000006
+  },
+  "outcome": "INCOMPLETE: setup HTTPS ECONNRESET at 122 fixture accounts; 200-client stage not reached",
+  "failure": {
+    "boundary": "deployment-access-bootstrap GET",
+    "code": "ECONNRESET",
+    "originalHeadersRemoved": true
+  },
+  "stages": [
+    {
+      "label": "quiet-1-gigs",
+      "gigs": 1,
+      "clients": 20,
+      "durationMs": 33024.2387,
+      "stopReason": null,
+      "inputs": 6,
+      "wirePublishes": 6,
+      "connected": 20,
+      "rpc": {
+        "count": 6,
+        "min": 63.507600000011735,
+        "p50": 71.4881000000023,
+        "p95": 116.19249999999738,
+        "p99": 116.19249999999738,
+        "max": 116.19249999999738
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 6,
+        "expected": 120,
+        "received": 120,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 120,
+          "min": 59.353900000001886,
+          "p50": 76.06620000000112,
+          "p95": 113.61089999999967,
+          "p99": 115.91479999999865,
+          "max": 115.9667000000045
+        },
+        "inputToDelivery": {
+          "count": 120,
+          "min": 59.3975000000064,
+          "p50": 76.09279999999853,
+          "p95": 114.03929999999673,
+          "p99": 116.3431999999957,
+          "max": 116.39510000000155
+        }
+      }
+    },
+    {
+      "label": "quiet-5-gigs",
+      "gigs": 5,
+      "clients": 100,
+      "durationMs": 33043.115499999956,
+      "stopReason": null,
+      "inputs": 30,
+      "wirePublishes": 30,
+      "connected": 100,
+      "rpc": {
+        "count": 30,
+        "min": 44.09010000003036,
+        "p50": 107.600999999966,
+        "p95": 324.10780000005616,
+        "p99": 324.4160999999731,
+        "max": 324.4160999999731
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 30,
+        "expected": 600,
+        "received": 600,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 600,
+          "min": 41.25439999997616,
+          "p50": 104.66419999999925,
+          "p95": 322.23339999996824,
+          "p99": 324.55119999998715,
+          "max": 326.6868999999715
+        },
+        "inputToDelivery": {
+          "count": 600,
+          "min": 41.29790000000503,
+          "p50": 104.75319999997737,
+          "p95": 322.2485999999917,
+          "p99": 324.56630000000587,
+          "max": 326.70209999999497
+        }
+      }
+    }
+  ],
+  "channelErrors": 0,
+  "socketErrorEvents": 0,
+  "droppedSocketDiagnostics": 0,
+  "limitations": [
+    "Does not reproduce or resolve the previous seven-socket failure.",
+    "Raw Playwright error contained a staging bypass credential; private log was redacted. Credential rotation awaits owner approval.",
+    "No application deployment, provider configuration, paid plan or production change."
+  ]
+}

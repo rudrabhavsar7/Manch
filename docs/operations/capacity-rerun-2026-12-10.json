@@ -1,0 +1,519 @@
+{
+  "run": "1fd79ea9-cc0e-4206-ba37-8531978917c1",
+  "startedAt": "2026-12-10T17:45:53.484Z",
+  "finishedAt": "2026-12-10T17:58:35.987Z",
+  "target": "https://manch-staging-c7ns2h2gl-rudra-bhavsars-projects.vercel.app",
+  "ref": "jptintgbtccevxbczfud",
+  "methodology": "200 real password-authenticated users; three private SDK channels each. Actual shared scroll publisher, browser samples replace SDK sockets. No WebRTC mesh emulation.",
+  "publisherSourceSha256": "77e876b6c87776ad57115db90b2f63079514484052e4432d28108dd0b1f3abff",
+  "harnessSourceSha256": "ddf675ac882fd061c35ca1cf1a885d91db1624592dc451d231bca73ca7ad76a0",
+  "fixtureLifecycleSourceSha256": "cdd53b7333c74126bb70e21bd762ef5bb034554a38f4b0a15a4045bc1d668deb",
+  "proposedGates": {
+    "joinP95Ms": 5000,
+    "cloudP95Ms": 2000,
+    "recoveryMs": 15000,
+    "deliveryDeadlineMs": 5000
+  },
+  "errors": [
+    "10-gigs-1-scroll-per-second: channel error\n\n21 !== 0\n"
+  ],
+  "auth": {
+    "count": 200,
+    "min": 114.02050000004238,
+    "p50": 129.7851999999839,
+    "p95": 163.0100000000093,
+    "p99": 227.3437999999951,
+    "max": 337.79749999999876
+  },
+  "admission": {
+    "count": 190,
+    "min": 98.67469999997411,
+    "p50": 136.49700000000303,
+    "p95": 798.4218999999866,
+    "p99": 5110.834500000055,
+    "max": 14374.516200000013
+  },
+  "subscription": {
+    "count": 203,
+    "min": 53.41810000000987,
+    "p50": 78.95409999997355,
+    "p95": 133.31260000000475,
+    "p99": 242.72669999999925,
+    "max": 697.4389999999548
+  },
+  "cleanup": {
+    "residue": {
+      "gigs": 0,
+      "setlists": 0,
+      "songs": 0,
+      "users": 0
+    },
+    "errors": [],
+    "accounts": 200
+  },
+  "outcome": "FAIL: channel stability gate; no 200-client production capacity qualification",
+  "preflight": {
+    "deploymentId": "dpl_DjR5TGFLHMr3pCEMgPZ4gd38cEFp",
+    "url": "https://manch-staging-c7ns2h2gl-rudra-bhavsars-projects.vercel.app",
+    "projectId": "prj_es3uCLPZdbVSuY2scmBC3N0euhHh",
+    "backendRef": "jptintgbtccevxbczfud",
+    "commit": "0dfe20741be6c75f34729bd5f381e1562b73dc4b",
+    "reviewedFeatureCommit": "f6e2986a6a8f6174d96141691c7a45c7653a70c7",
+    "acceptedWorkflow": 48604080647,
+    "productionCommit": "5e9f0e9014fefb52f322c15dae0688540bc5116c"
+  },
+  "stages": [
+    {
+      "label": "quiet-1-gigs",
+      "gigs": 1,
+      "clients": 20,
+      "durationMs": 37999.702000000005,
+      "stopReason": null,
+      "inputs": 7,
+      "wirePublishes": 7,
+      "connected": 20,
+      "rpc": {
+        "count": 7,
+        "min": 56.65080000000307,
+        "p50": 61.90320000000065,
+        "p95": 113.33490000000165,
+        "p99": 113.33490000000165,
+        "max": 113.33490000000165
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 7,
+        "expected": 140,
+        "received": 140,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 140,
+          "min": 53.31130000000121,
+          "p50": 58.58900000000722,
+          "p95": 134.12389999999868,
+          "p99": 134.4560000000056,
+          "max": 142.09479999999894
+        },
+        "inputToDelivery": {
+          "count": 140,
+          "min": 53.342600000003586,
+          "p50": 58.613100000002305,
+          "p95": 134.39339999999356,
+          "p99": 134.72550000000047,
+          "max": 142.36429999999382
+        }
+      }
+    },
+    {
+      "label": "quiet-5-gigs",
+      "gigs": 5,
+      "clients": 100,
+      "durationMs": 33044.91970000003,
+      "stopReason": null,
+      "inputs": 30,
+      "wirePublishes": 30,
+      "connected": 100,
+      "rpc": {
+        "count": 30,
+        "min": 97.84810000000289,
+        "p50": 134.86530000000494,
+        "p95": 343.44659999996657,
+        "p99": 343.6226000000024,
+        "max": 343.6226000000024
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 30,
+        "expected": 600,
+        "received": 600,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 600,
+          "min": 91.85950000002049,
+          "p50": 133.46180000004824,
+          "p95": 340.2080999999889,
+          "p99": 343.0407000000123,
+          "max": 344.8373000000138
+        },
+        "inputToDelivery": {
+          "count": 600,
+          "min": 91.86670000001322,
+          "p50": 133.46929999999702,
+          "p95": 340.4112999999779,
+          "p99": 343.0995000000112,
+          "max": 344.8478999999934
+        }
+      }
+    },
+    {
+      "label": "quiet-10-gigs",
+      "gigs": 10,
+      "clients": 200,
+      "durationMs": 33025.57699999993,
+      "stopReason": null,
+      "inputs": 60,
+      "wirePublishes": 60,
+      "connected": 200,
+      "rpc": {
+        "count": 60,
+        "min": 46.004700000048615,
+        "p50": 112.52720000001136,
+        "p95": 265.0303999999305,
+        "p99": 289.51539999991655,
+        "max": 289.51539999991655
+      },
+      "rpcErrors": [],
+      "channelErrors": 0,
+      "delivery": {
+        "messages": 60,
+        "expected": 1200,
+        "received": 1200,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 1200,
+          "min": 43.62659999995958,
+          "p50": 109.19409999996424,
+          "p95": 258.9878000000026,
+          "p99": 288.6356000000378,
+          "max": 290.798400000087
+        },
+        "inputToDelivery": {
+          "count": 1200,
+          "min": 43.633799999952316,
+          "p50": 109.20039999997243,
+          "p95": 258.9980000000214,
+          "p99": 288.65500000002794,
+          "max": 290.8178000000771
+        }
+      }
+    },
+    {
+      "label": "10-gigs-1-scroll-per-second",
+      "gigs": 10,
+      "clients": 200,
+      "durationMs": 31077.022900000098,
+      "stopReason": "channel-error",
+      "inputs": 280,
+      "wirePublishes": 280,
+      "connected": 193,
+      "rpc": {
+        "count": 280,
+        "min": 31.36029999994207,
+        "p50": 48.058199999970384,
+        "p95": 98.02980000001844,
+        "p99": 211.57949999999255,
+        "max": 221.37280000001192
+      },
+      "rpcErrors": [],
+      "channelErrors": 21,
+      "delivery": {
+        "messages": 280,
+        "expected": 5600,
+        "received": 5600,
+        "missing": 0,
+        "late": 0,
+        "crossGig": 0,
+        "duplicates": 0,
+        "latency": {
+          "count": 5600,
+          "min": 28.67139999999199,
+          "p50": 45.819600000046194,
+          "p95": 93.78639999998268,
+          "p99": 208.71530000003986,
+          "max": 220.98519999999553
+        },
+        "inputToDelivery": {
+          "count": 5600,
+          "min": 28.678100000019185,
+          "p50": 45.82730000000447,
+          "p95": 93.79890000005253,
+          "p99": 208.72060000000056,
+          "max": 220.9916999998968
+        }
+      },
+      "requestedDurationMs": 90000,
+      "durationIncludesGraceMs": 3000
+    }
+  ],
+  "browserSample": {
+    "gig": 9,
+    "readyMs": 3772.7064000000246,
+    "cloudRenderMs": 61.616299999994226,
+    "errors": []
+  },
+  "singleMusicianRecovery": {
+    "reconnectMs": 201.3417000000045,
+    "delivery": {
+      "messages": 1,
+      "expected": 20,
+      "received": 20,
+      "missing": 0,
+      "late": 0,
+      "crossGig": 0,
+      "duplicates": 0,
+      "latency": {
+        "count": 20,
+        "min": 80.09820000000764,
+        "p50": 82.6365000000078,
+        "p95": 86.50810000000638,
+        "p99": 86.57529999999679,
+        "max": 86.57529999999679
+      },
+      "inputToDelivery": {
+        "count": 20,
+        "min": 80.1145000000106,
+        "p50": 82.65280000001076,
+        "p95": 86.52440000000934,
+        "p99": 86.59159999999974,
+        "max": 86.59159999999974
+      }
+    }
+  },
+  "channelEvents": [
+    {
+      "time": 1796925477595,
+      "gig": 7,
+      "participant": 9,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925477595,
+      "gig": 7,
+      "participant": 9,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925477595,
+      "gig": 7,
+      "participant": 9,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925478531,
+      "gig": 5,
+      "participant": 1,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925478531,
+      "gig": 5,
+      "participant": 1,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925478531,
+      "gig": 5,
+      "participant": 1,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479202,
+      "gig": 3,
+      "participant": 1,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479202,
+      "gig": 3,
+      "participant": 1,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479202,
+      "gig": 3,
+      "participant": 1,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479496,
+      "gig": 4,
+      "participant": 9,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479496,
+      "gig": 4,
+      "participant": 9,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479497,
+      "gig": 4,
+      "participant": 9,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479623,
+      "gig": 4,
+      "participant": 13,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479623,
+      "gig": 4,
+      "participant": 13,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479623,
+      "gig": 4,
+      "participant": 13,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479665,
+      "gig": 8,
+      "participant": 6,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479665,
+      "gig": 8,
+      "participant": 6,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925479665,
+      "gig": 8,
+      "participant": 6,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925480060,
+      "gig": 4,
+      "participant": 0,
+      "kind": "control",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925480060,
+      "gig": 4,
+      "participant": 0,
+      "kind": "sync",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    },
+    {
+      "time": 1796925480060,
+      "gig": 4,
+      "participant": 0,
+      "kind": "signaling",
+      "status": "CHANNEL_ERROR",
+      "message": "channel error: transport failure"
+    }
+  ],
+  "providerFailureEvidence": [
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:57:59.470000"
+    },
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:58:00.377000"
+    },
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:58:01.424000"
+    },
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:58:01.474000"
+    },
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:58:01.566000"
+    },
+    {
+      "event_message": "ConnectionRateLimitReached: Too many connected users",
+      "severity_text": "ERROR",
+      "timestamp": "2026-12-10T17:58:01.913000"
+    }
+  ],
+  "infrastructure": {
+    "snapshots": 14,
+    "peakBackends": 16.0,
+    "peakCpuNonIdlePercent": 16.00201072386539,
+    "peakIoWaitPercent": 9.890247989276144,
+    "minAvailableMemoryBytes": 134938624.0,
+    "memoryTotalBytes": 426196992.0,
+    "maxPoolWaiting": 0.0,
+    "deadlockDelta": 0.0,
+    "note": "One-minute infrastructure snapshots include cached repeats. These cannot establish per-query latency or exclude brief resource spikes."
+  },
+  "generator": {
+    "cpuPercent": 8.758163238005556,
+    "rssBytes": 246943744,
+    "eventLoopP99Ms": 40.566783
+  },
+  "probes": {
+    "count": 146,
+    "statuses": [
+      200
+    ],
+    "maxMs": 381.3832
+  },
+  "skipped": [
+    "100 ms scroll input stage",
+    "60-minute quiet soak"
+  ],
+  "limitations": [
+    "Initial transport failure trigger unresolved; later connection-limit reconnect rejections confirmed.",
+    "No message-rate quota rejection observed in fetched failure-window provider logs.",
+    "SDK fanout with sampled browsers; not 200 browsers, WebRTC mesh, mobile or full-cohort recovery.",
+    "Staggered logins; not simultaneous join-wave capacity.",
+    "No paid resources, production changes, schema changes or quota changes."
+  ]
+}

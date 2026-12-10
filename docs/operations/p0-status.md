@@ -39,6 +39,8 @@ Complete the staging delivery/rollback acceptance record and review historical p
 
 Capacity follow-up on 10 December reached 200 authenticated staging connections. The soak failed its delivery cutoff after 140.5 seconds; launch capacity remains unqualified. All synthetic fixtures were cleaned. See [measured results and bottlenecks](capacity.md).
 
+The subsequent [scroll-fix rerun](capacity-rerun-2026-12-10.md) passed the 200-client quiet checkpoint but failed sustained channel stability. Provider logs confirmed connection-limit reconnect rejections; the initial transport failure remains unresolved. Full-rate scrolling and the longer soak were blocked by that failure. All 200 synthetic accounts were cleaned; production and paid plans remain unchanged.
+
 Five moderate dependency advisories remain under a dated [triage record](dependency-triage.md). No high/critical production dependency advisory remains in the branch scan.
 
 See [release operations](releasing.md), [local staging commands](../../CONTRIBUTING.md#disposable-local-staging-powershell), and the [full roadmap](../superpowers/plans/2026-12-09-production-readiness.md).

@@ -12,7 +12,8 @@ import {createServerClient} from '@supabase/ssr';
 import {chromium,expect} from '@playwright/test';
 import {prepareDeploymentAccess} from './deployment-access.mjs';
 import {validateTarget,summarize,DeliveryTracker} from './staging-load-support.mjs';
-import {instrumentFetch} from './load-diagnostics.mjs';
+import {instrumentFetch,summarizeSocketError,socketTransportLogger,appendSocketDiagnostic} from './load-diagnostics.mjs';
+import {closeFixtureTransports} from './staging-fixture-lifecycle.mjs';
 
 const ref=process.env.STAGING_SUPABASE_PROJECT_REF;
 const target=validateTarget({ref,project:process.env.VERCEL_PROJECT_ID,target:process.env.STAGING_DEPLOYMENT_URL});
@@ -34,15 +35,22 @@ assert(cleanupOnly||!fs.existsSync(manifestPath),'Existing manifest requires --c
 const manifest=cleanupOnly?JSON.parse(fs.readFileSync(manifestPath,'utf8')):{run:randomUUID(),ref,users:[],songs:[],setlists:[],gigs:[]};
 assert.equal(manifest.ref,ref,'Cleanup project mismatch');
 const save=()=>fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2));
-const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+const admin=createClient(url,service,{global:{fetch:(input,init)=>boundedFetch(input,init)},auth:{persistSession:false,autoRefreshToken:false}});
 const checked=(r,label)=>{if(r.error)throw new Error(`${label}: ${r.error.code||r.error.status||''} ${r.error.message}`);return r.data;};
 const report={run:manifest.run,startedAt:new Date().toISOString(),target:target.origin,ref,methodology:'200 real password-authenticated users; three private SDK channels each. Actual shared scroll publisher, browser samples replace SDK sockets. No WebRTC mesh emulation.',publisherSourceSha256:createHash('sha256').update(publisherSource).digest('hex'),proposedGates:{joinP95Ms:5000,cloudP95Ms:2000,recoveryMs:15000,deliveryDeadlineMs:5000},stages:[],errors:[],generator:[],requests:[],probes:[],cleanup:null};
+report.harnessSourceSha256=createHash('sha256').update(fs.readFileSync(new URL(import.meta.url))).digest('hex');
+report.fixtureLifecycleSourceSha256=createHash('sha256').update(fs.readFileSync('tooling/staging-fixture-lifecycle.mjs')).digest('hex');
 const writeReport=()=>fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 const log=(event,data={})=>{console.log(JSON.stringify({time:new Date().toISOString(),event,...data}));writeReport();};
 const people=[],gigs=[],channelEvents=[],authTimes=[],admissionTimes=[],subscribeTimes=[];
+report.socketDiagnostics=[];
+report.diagnosticsSourceSha256=createHash('sha256').update(fs.readFileSync('tooling/load-diagnostics.mjs')).digest('hex');
+function socketSample(gig,participant,sample){
+ appendSocketDiagnostic(report,{at:new Date().toISOString(),gig,participant,...sample});
+}
 const inputTimes=new WeakMap();
 let browser,stopping=false,timer,metricsTimer,probeTimer,currentTracker,metricsBusy=false;
-const boundedFetch=(input,init={})=>fetch(input,{...init,redirect:'error',signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
+function boundedFetch(input,init={}){return fetch(input,{...init,redirect:'error',signal:init.signal?AbortSignal.any([init.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});}
 const measuredFetch=instrumentFetch(boundedFetch,sample=>report.requests.push({...sample,at:new Date().toISOString()}));
 async function probe(){
  const start=performance.now();
@@ -63,9 +71,9 @@ async function cleanup(){
  stopping=true;if(timer)clearInterval(timer);if(metricsTimer)clearInterval(metricsTimer);if(probeTimer)clearInterval(probeTimer);
  for(const gig of gigs)gig.publisher?.close();
  const errors=[];
- async function attempt(label,fn){try{await fn();}catch(e){errors.push(`${label}: ${e.message}`);}}
+ async function attempt(label,fn){try{await fn();}catch(e){errors.push({label,...summarizeSocketError(e)});}}
+ await attempt('sockets',()=>closeFixtureTransports(people));
  if(browser)await attempt('browser',()=>browser.close());
- for(const p of people)await attempt('socket',async()=>{await p.client.removeAllChannels();p.client.realtime.disconnect();p.client.auth.stopAutoRefresh();await p.api?.dispose();});
  for(const [table,ids] of [['gigs',manifest.gigs],['setlists',manifest.setlists],['songs',manifest.songs]]){
   if(ids.length)await attempt(table,async()=>{checked(await admin.from(table).delete().in('id',ids),'Cleanup '+table);});
  }
@@ -88,7 +96,7 @@ async function account(gigIndex,index){
  const user=checked(await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name:`Load ${gigIndex}-${index}`}}),'Create staging account').user;
  manifest.users.push({id:user.id,email,password});save();
  const jar=new Map();
- const client=createServerClient(url,anon,{global:{fetch:measuredFetch},cookies:{getAll:()=>[...jar].map(([name,value])=>({name,value})),setAll:items=>{for(const c of items)jar.set(c.name,c.value);}},auth:{autoRefreshToken:false,persistSession:false}});
+ const client=createServerClient(url,anon,{global:{fetch:measuredFetch},realtime:{logger:socketTransportLogger(sample=>socketSample(gigIndex,index,sample)),heartbeatCallback:(status,latency)=>socketSample(gigIndex,index,{event:'heartbeat',status,...(Number.isFinite(latency)?{latencyMs:latency}:{})})},cookies:{getAll:()=>[...jar].map(([name,value])=>({name,value})),setAll:items=>{for(const c of items)jar.set(c.name,c.value);}},auth:{autoRefreshToken:false,persistSession:false}});
  const loginStart=performance.now();checked(await client.auth.signInWithPassword({email,password}),'Normal password login');authTimes.push(performance.now()-loginStart);
  client.auth.startAutoRefresh();
  const person={id:user.id,client,jar,gigIndex,index,channels:[],statuses:new Map()};people.push(person);
@@ -125,13 +133,14 @@ async function connect(person,gig){
  await Promise.all(['control','sync','signaling'].map(kind=>new Promise((resolve,reject)=>{
   const channel=person.client.channel(`gig-${kind}-${gig.id}`,{config:{private:true,broadcast:{ack:true}}});person.channels.push(channel);
   channel.on('broadcast',{event:kind==='signaling'?'signal':'sync'},({payload})=>currentTracker?.receive(payload.messageId,gig.id,person.id,performance.now()));
+  channel.on('system',{},payload=>socketSample(gig.index,person.index,{event:'system',kind,...summarizeSocketError(payload)}));
   const timeout=setTimeout(()=>reject(new Error('Channel subscribe deadline')),20000);
   channel.subscribe((status,error)=>{
    person.statuses.set(kind,status);
    if(status==='SUBSCRIBED'){clearTimeout(timeout);resolve();}
    else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&!stopping&&!person.intentionalDisconnect){
-    channelEvents.push({time:Date.now(),gig:gig.index,participant:person.index,kind,status,message:error?.message});
-    clearTimeout(timeout);reject(new Error(`Channel ${status}: ${error?.message||''}`));
+    channelEvents.push({time:Date.now(),gig:gig.index,participant:person.index,kind,status,...summarizeSocketError(error)});
+    clearTimeout(timeout);reject(new Error(`Channel ${status}`));
    }
   });
  })));
@@ -149,8 +158,9 @@ async function control(gig,type='SCROLL_SYNC'){
  inputTimes.set(message,performance.now());
  if(type==='SCROLL_SYNC')message.songId=gig.activeSongId||gig.songs[0].id;
  if(type==='SONG_CHANGE')gig.activeSongId=message.songId;
- if(type==='SCROLL_SYNC')return gig.publisher.send(message);
- gig.publisher.discardBefore(message);return publish(gig,message);
+ if(type==='SCROLL_SYNC')await gig.publisher.send(message);
+ else{gig.publisher.discardBefore(message);await publish(gig,message);}
+ return message;
 }
 async function phase(label,active,duration,interval){
  currentTracker=new DeliveryTracker();const start=performance.now(),eventsBefore=channelEvents.length,rpcTimes=[],rpcErrors=[];
@@ -160,7 +170,7 @@ async function phase(label,active,duration,interval){
  while(performance.now()<deadline&&!stopping){
   const cycle=performance.now();
   const results=await Promise.allSettled(active.map(async gig=>{const t=performance.now();await control(gig);rpcTimes.push(performance.now()-t);}));
-  for(const r of results)if(r.status==='rejected')rpcErrors.push(r.reason.message);
+  for(const r of results)if(r.status==='rejected')rpcErrors.push(summarizeSocketError(r.reason));
   await sleep(Math.max(0,interval-(performance.now()-cycle)));
    if(channelEvents.length>eventsBefore){stopReason='channel-error';break;}
    if(rpcErrors.length){stopReason='publish-error';break;}
@@ -185,7 +195,7 @@ async function fastScrollPhase(){
  let stopReason=null;report.currentPhase={label:'100ms-scroll-input',startedAt:new Date().toISOString(),requestedDurationMs:30000};
  while(performance.now()-start<30000&&!stopping){
   const cycle=performance.now();
-  for(const gig of gigs)tasks.push(control(gig).catch(e=>rpcErrors.push(e.message)));
+  for(const gig of gigs)tasks.push(control(gig).catch(e=>rpcErrors.push(summarizeSocketError(e))));
   await sleep(Math.max(0,100-(performance.now()-cycle)));
   if(channelEvents.length>eventsBefore||rpcErrors.length||currentTracker.overdue(performance.now())||currentTracker.lateCount()){stopReason='scroll-stress-failure';break;}
  }
@@ -195,23 +205,39 @@ async function fastScrollPhase(){
  report.stages.push(result);log('phase',result);return result;
 }
 async function browserSample(gig){
- const person=gig.people[1];person.intentionalDisconnect=true;await person.client.removeAllChannels();person.client.realtime.disconnect();person.statuses.clear();
+ const person=gig.people[1];person.intentionalDisconnect=true;await person.client.removeAllChannels();await person.client.realtime.disconnect();person.statuses.clear();
  const context=await browser.newContext();await prepareDeploymentAccess(context,target);
  await context.addCookies([...person.jar].map(([name,value])=>({name,value,url:target.origin,httpOnly:false,secure:true,sameSite:'Lax'})));
  await context.route('**/*',async route=>{const h=new URL(route.request().url()).hostname;if(h.endsWith('.supabase.co')&&h!==`${ref}.supabase.co`)throw new Error('Non-staging browser backend');await route.continue();});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(summarizeSocketError(e)));
+ const events=[];
+ page.on('framenavigated',frame=>{if(frame===page.mainFrame())events.push({kind:'navigation',at:Date.now(),path:new URL(frame.url()).pathname});});
+ page.on('websocket',socket=>socket.on('framereceived',frame=>{
+  try{
+   const data=JSON.parse(String(frame.payload));
+   const [, ,topic,event,payload]=Array.isArray(data)?data:[null,null,data.topic,data.event,data.payload];
+   if(event==='broadcast'&&payload?.event==='sync'&&['SONG_CHANGE','SCROLL_SYNC','GIG_STATE_RESPONSE'].includes(payload.payload?.type))events.push({kind:'sync',at:Date.now(),topic,message:payload.payload});
+  }catch{}
+ }));
  const start=performance.now();
  try{
   await page.goto(new URL(`/gigs/${gig.id}`,target).href,{timeout:30000});
   await expect(page.getByRole('heading',{name:gig.songs[0].title,exact:true})).toBeVisible({timeout:20000});
-  await expect(page.getByRole('banner').getByText('Cloud',{exact:true})).toBeVisible({timeout:20000});
-  const readyMs=performance.now()-start,t=performance.now();await control(gig,'SONG_CHANGE');
+  const cloud=page.getByRole('banner').getByText('Cloud',{exact:true});
+  await expect(cloud).toBeVisible({timeout:20000});
+  // Cloud is also rendered while connecting. The badge pulses until both
+  // authenticated channels subscribe; a label alone is not a ready barrier.
+  await expect(cloud).not.toHaveClass(/animate-pulse/,{timeout:20000});
+  const readyMs=performance.now()-start,t=performance.now();const message=await control(gig,'SONG_CHANGE');
   await expect(page.getByRole('heading',{name:gig.songs[1].title,exact:true})).toBeVisible({timeout:15000});
-  report.browser={gig:gig.index,readyMs,cloudRenderMs:performance.now()-t,errors};log('browser',report.browser);
+  report.browser={gig:gig.index,readyMs,cloudRenderMs:performance.now()-t,errors,events,messageId:message.messageId};log('browser',report.browser);
+ }catch(error){
+  report.browserFailure={errors,events,headings:await page.locator('h1,h2').allTextContents(),worker:await page.evaluate(()=>({controlled:Boolean(navigator.serviceWorker.controller)}))};
+  await page.screenshot({path:path.join(output,'browser-failure.private.png')});writeReport();throw error;
  }finally{await context.close();person.intentionalDisconnect=false;await connect(person,gig);}
 }
 async function recovery(gig){
- const person=gig.people[2];person.intentionalDisconnect=true;await person.client.removeAllChannels();person.client.realtime.disconnect();person.statuses.clear();await sleep(2000);
+ const person=gig.people[2];person.intentionalDisconnect=true;await person.client.removeAllChannels();await person.client.realtime.disconnect();person.statuses.clear();await sleep(2000);
  const start=performance.now();person.intentionalDisconnect=false;await connect(person,gig);
  currentTracker=new DeliveryTracker();await control(gig,'SETLIST_UPDATE');await sleep(3000);
  report.recovery={reconnectMs:performance.now()-start-3000,delivery:currentTracker.finish()};log('recovery',report.recovery);
@@ -223,7 +249,8 @@ try{
   timer=setInterval(()=>{const now=performance.now(),usage=process.cpuUsage(cpu);cpu=process.cpuUsage();report.generator.push({at:new Date().toISOString(),rssBytes:process.memoryUsage().rss,cpuPercent:(usage.user+usage.system)/1000/(now-tick)*100,eventLoopP99Ms:loop.percentile(99)/1e6,connected:connected()});tick=now;loop.reset();writeReport();},5000);
   await probe();probeTimer=setInterval(()=>void probe(),5000);
   await metrics();metricsTimer=setInterval(()=>void metrics(),60000);
-  for(let i=0;i<10&&!stopping;i++){
+  const pilot=process.argv.includes('--pilot');
+  for(let i=0;i<(pilot?1:10)&&!stopping;i++){
    const host=await account(i,0),gig=await createGig(host,i);await connect(host,gig);
    for(let j=1;j<20&&!stopping;j++){const person=await account(i,j);await admit(person,gig);await connect(person,gig);}
    log('gig-ready',{gigs:gigs.length,clients:people.length,connected:connected(),auth:summarize(authTimes),admission:summarize(admissionTimes),subscription:summarize(subscribeTimes)});
@@ -233,9 +260,13 @@ try{
     if(i===0){await browserSample(gig);await recovery(gig);}
    }
   }
+  if(pilot){report.pilot=true;log('pilot-complete');}
+  else{
   assert.equal(people.length,200,'200 participants required');
   await browserSample(gigs[9]);
   const busy=await phase('10-gigs-1-scroll-per-second',gigs,90000,1000);assertHealthy(busy);
+  if(process.argv.includes('--diagnose-sockets')){report.diagnosticOnly=true;log('socket-diagnostic-complete');}
+  else{
   assertHealthy(await fastScrollPhase());
   // Stop at the first failed capacity gate; never soak a known failing cohort.
   report.soak=await phase('60-minute-soak',gigs,3600000,5000);
@@ -243,8 +274,10 @@ try{
   assert.equal(report.soak.delivery.missing,0,'Soak lost controls');assert.equal(report.soak.delivery.crossGig,0,'Soak cross-gig delivery');
   assert.equal(report.soak.channelErrors,0,'Soak disconnected clients');assert.equal(report.soak.rpcErrors.length,0,'Soak RPC errors');
   assert.equal(report.soak.connected,200,'Soak lost clients');
+  }
+  }
  }
-}catch(e){report.errors.push(e.message);log('failed',{message:e.message});process.exitCode=1;}
+}catch(e){const error=summarizeSocketError(e);report.errors.push(error);log('failed',{error});process.exitCode=1;}
 finally{
  report.auth=summarize(authTimes);report.admission=summarize(admissionTimes);report.subscription=summarize(subscribeTimes);report.channelEvents=channelEvents;
  await metrics();await cleanup();report.finishedAt=new Date().toISOString();writeReport();
