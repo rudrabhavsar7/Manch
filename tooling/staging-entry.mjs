@@ -25,19 +25,22 @@ export function createStagingEntryConfig(env) {
   assert(!target.username && !target.password && target.pathname==='/' && !target.search && !target.hash && !target.port,'Deployment URL must be a bare immutable origin');
   return {
     framework:null,buildCommand:'',installCommand:'',outputDirectory:'.',
-    redirects:[{source:'/:path*',destination:`${target.origin}/:path*`,permanent:false}],
+    redirects:[
+      {source:'/',destination:`${target.origin}/`,permanent:false},
+      {source:'/:path*',destination:`${target.origin}/:path*`,permanent:false},
+    ],
   };
 }
 
-export async function verifyStagingEntry(env) {
+export async function verifyStagingEntry(env,{fetch:request=fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}) {
   createStagingEntryConfig(env);
   const expected=new URL(env.STAGING_DEPLOYMENT_URL).origin;
   let lastError;
   // The platform may take a few seconds to publish a new entry globally.
   for(let attempt=0;attempt<10;attempt++) {
     try {
-      for(const suffix of ['/auth/login?entry=check','/auth/callback?code=synthetic&next=%2Fdashboard']) {
-        const response=await fetch(`https://manch-staging.vercel.app${suffix}`,{
+      for(const suffix of ['/','/?entry=check','/auth/login?entry=check','/auth/callback?code=synthetic&next=%2Fdashboard']) {
+        const response=await request(`https://manch-staging.vercel.app${suffix}`,{
           redirect:'manual',signal:AbortSignal.timeout(10000),
           headers:env.VERCEL_AUTOMATION_BYPASS_SECRET?{'x-vercel-protection-bypass':env.VERCEL_AUTOMATION_BYPASS_SECRET}:{},
         });
@@ -47,7 +50,7 @@ export async function verifyStagingEntry(env) {
       console.log('PASS staging entry: immutable destination, callback path and query preserved');
       return;
     }catch(error){lastError=error;}
-    await new Promise(resolve=>setTimeout(resolve,2000));
+    await sleep(2000);
   }
   throw lastError;
 }
@@ -62,7 +65,10 @@ async function publishStagingEntry(env) {
     fs.mkdirSync(path.join(directory,'.vercel'));
     fs.writeFileSync(path.join(directory,'.vercel/project.json'),JSON.stringify({projectId:env.VERCEL_PROJECT_ID,orgId:env.VERCEL_ORG_ID,projectName:'manch-staging'}));
     fs.writeFileSync(path.join(directory,'vercel.json'),JSON.stringify(config));
-    fs.writeFileSync(path.join(directory,'index.html'),'<!doctype html><title>Manch staging</title><p>Opening the accepted staging deployment.</p>');
+    // A root index can be served instead of a wildcard redirect. Keep only a
+    // non-root fallback artifact; the explicit root route must always redirect.
+    const target=new URL(env.STAGING_DEPLOYMENT_URL).origin;
+    fs.writeFileSync(path.join(directory,'404.html'),`<!doctype html><title>Manch staging</title><p><a href="${target}/">Open the accepted staging app</a></p>`);
     // This default-environment deployment contains only redirects in the new
     // staging project. Never promote or deploy the separate live Manch project.
     const result=spawnSync(process.execPath,[env.npm_execpath,'dlx','vercel@68.9.0','deploy','--cwd',directory,'--prod','--yes','--json'],{env,encoding:'utf8',timeout:120000});
